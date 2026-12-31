@@ -4,9 +4,9 @@
 # soilindicatrix
 
 `soilindicatrix` constructs 3D soil indicatrix diagrams in R using
-`grid` graphics. Inspired by Hans Jenny’s soil indicatrix concept, it
-generalizes radially symmetric figures of revolution to sloping
-topography, directional lateral accumulation, empirical
+`grid` graphics. Inspired by Hans Jenny’s (1941) soil indicatrix
+concept, it generalizes radially symmetric figures of revolution to
+sloping topography, directional lateral accumulation, empirical
 `aqp::SoilProfileCollection` profiles and catenas, and mechanistic 1D +
 lateral pedogenic transport simulations.
 
@@ -302,3 +302,9 @@ si_animate(
   yaw_range = c(-25, 25)
 )
 ```
+
+## References
+
+Jenny, H. (1941). *Factors of Soil Formation: A System of Quantitative
+Pedology*. McGraw-Hill, New York (reprinted 1994, Dover Publications,
+ISBN 978-0-486-68128-3).

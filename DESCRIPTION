@@ -1,12 +1,17 @@
 Package: soilindicatrix
 Title: 3D Soil Indicatrix Diagrams and Pedogenic Transport Visualization
 Version: 0.1.0
-Authors@R: person("Soil", "Indicatrix", email = "maintainer@example.com", role = c("aut", "cre"))
-Description: Constructs 3D soil indicatrix diagrams using 'grid' graphics,
-    accounting for land-surface slope, directional lateral accumulation, and
-    temporal pedogenic evolution. Integrates empirical 1D profiles from 'aqp'
-    with composable vertical-and-lateral transport models, multi-pane
-    chronosequences, nested temporal shells, animations, and 'ggplot2' layers.
+Authors@R:
+    person("Andrew", "Brown", , "brown.andrewg@gmail.com",
+           role = c("aut", "cre", "cph"),
+           comment = c(ORCID = "0000-0002-4565-533X"))
+Description: Constructs 3D soil indicatrix diagrams, as introduced by Jenny
+    (1941, ISBN:978-0-486-68128-3), using 'grid' graphics. Accounts for
+    land-surface slope, directional lateral accumulation, and temporal
+    pedogenic evolution. Integrates empirical 1D profiles from 'aqp' with
+    composable vertical-and-lateral transport models, multi-pane
+    chronosequences, nested temporal shells, animations, and 'ggplot2'
+    layers.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
