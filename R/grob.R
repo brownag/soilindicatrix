@@ -1,0 +1,378 @@
+#' Create a grid grob for a 3D soil indicatrix
+#'
+#' @param mesh An `"indicatrix_mesh"` produced by [si_mesh()].
+#' @param fill_mode One of `"flat"` (translucent silhouette fill), `"delta"`
+#'   (diverging 3D quad mesh mapped to `mesh$quads$val`), or `"none"`.
+#' @param flat_fill Fill color used when `fill_mode == "flat"`.
+#' @param delta_lim Optional symmetric scalar limit for diverging delta shading.
+#' @param delta_alpha Opacity for delta-flux surface quads.
+#' @param col Line and label color.
+#' @param lwd Base line width.
+#' @param lty_sil Silhouette wall line type.
+#' @param hz_col Color for empirical horizon boundary collars (`mesh$hz_rings`).
+#' @param show_rings Logical; draw depth cross-section rings?
+#' @param show_spokes Logical; draw dashed radial spokes on the top surface cap?
+#' @param show_axes Logical; draw vertical Z-axis, depth labels, and tilted scale
+#'   bar?
+#' @param bounds Optional precomputed bounds from [si_bounds()].
+#' @param wrap_vp Logical; wrap children in an aspect-preserving viewport? Set
+#'   `FALSE` when stacking multiple layers inside a shared parent viewport.
+#' @param name Optional grob name.
+#' @return A `grid::gTree` of class `"indicatrix"` (or `"indicatrix_layer"` when
+#'   `wrap_vp = FALSE`).
+#' @export
+indicatrixGrob <- function(
+  mesh,
+  fill_mode = c("flat", "delta", "none"),
+  flat_fill = grDevices::adjustcolor("#4E79A7", alpha.f = 0.18),
+  delta_lim = NULL,
+  delta_alpha = 0.85,
+  col = "#1A1A1A",
+  lwd = 1.1,
+  lty_sil = "solid",
+  hz_col = "#D95F02",
+  show_rings = TRUE,
+  show_spokes = TRUE,
+  show_axes = TRUE,
+  bounds = NULL,
+  wrap_vp = TRUE,
+  name = NULL
+) {
+  fill_mode <- match.arg(fill_mode)
+  kids <- grid::gList()
+
+  if (fill_mode == "delta" && length(mesh$quads$val) > 0L) {
+    q_cols <- map_diverging_col(mesh$quads$val, lim = delta_lim, alpha = delta_alpha)
+    kids$surface_quads <- grid::polygonGrob(
+      x = mesh$quads$x, y = mesh$quads$y, id = mesh$quads$id,
+      default.units = "native",
+      gp = grid::gpar(fill = q_cols, col = q_cols, lwd = 0.25)
+    )
+  } else if (fill_mode == "flat" && !is.na(flat_fill)) {
+    top <- mesh$top_ring
+    kids$body_fill <- grid::polygonGrob(
+      x = c(mesh$sil_left[, 1], rev(mesh$sil_right[, 1]), top$u[rev(top$back_idx)]),
+      y = c(mesh$sil_left[, 2], rev(mesh$sil_right[, 2]), top$v[rev(top$back_idx)]),
+      default.units = "native",
+      gp = grid::gpar(fill = flat_fill, col = NA)
+    )
+  }
+
+  if (show_rings) {
+    for (i in seq_along(mesh$rings)) {
+      rg     <- mesh$rings[[i]]
+      is_top <- abs(rg$z - mesh$z_range[1]) < 1e-6
+      kids[[paste0("ring_back_", i)]] <- grid::linesGrob(
+        rg$u[rg$back_idx], rg$v[rg$back_idx],
+        default.units = "native",
+        gp = grid::gpar(col = col, lwd = lwd * 0.75,
+                        lty = if (is_top) "solid" else "dashed")
+      )
+    }
+  }
+
+  if (show_spokes && !is.null(mesh$top_ring)) {
+    top     <- mesh$top_ring
+    n_p     <- length(top$u)
+    sp_idx  <- round(seq(1, n_p, length.out = 9L))[1:4]
+    opp_idx <- ((sp_idx - 1L + floor(n_p / 2)) %% n_p) + 1L
+    kids$top_spokes <- grid::segmentsGrob(
+      top$u[sp_idx], top$v[sp_idx], top$u[opp_idx], top$v[opp_idx],
+      default.units = "native",
+      gp = grid::gpar(col = col, lwd = lwd * 0.65, lty = "dashed")
+    )
+  }
+
+  if (show_axes) {
+    kids$z_axis <- grid::linesGrob(
+      mesh$z_axis$u, mesh$z_axis$v,
+      default.units = "native",
+      gp = grid::gpar(col = col, lwd = lwd * 0.8, lty = "longdash")
+    )
+    z_vals <- vapply(mesh$rings, `[[`, numeric(1), "z")
+    z_pts  <- mesh$project_pts(rep(0, length(z_vals)), rep(0, length(z_vals)), -z_vals)
+    kids$z_labels <- grid::textGrob(
+      label = format(z_vals, trim = TRUE),
+      x = grid::unit(z_pts$u, "native") + grid::unit(2.5, "mm"),
+      y = grid::unit(z_pts$v, "native"),
+      just = "left",
+      gp = grid::gpar(cex = 0.72, col = col)
+    )
+
+    sb <- mesh$scale_bar
+    kids$scale_line <- grid::linesGrob(
+      sb$u, sb$v,
+      default.units = "native",
+      gp = grid::gpar(col = col, lwd = lwd * 0.9)
+    )
+    kids$scale_ticks <- grid::textGrob(
+      label = sprintf("%.2f", abs(mesh$scale_vals)),
+      x = grid::unit(sb$u, "native"),
+      y = grid::unit(sb$v, "native") - grid::unit(3.2, "mm"),
+      rot = mesh$beta * 180 / pi,
+      gp = grid::gpar(cex = 0.65, col = col)
+    )
+  }
+
+  kids$sil_left <- grid::linesGrob(
+    mesh$sil_left[, 1], mesh$sil_left[, 2],
+    default.units = "native",
+    gp = grid::gpar(col = col, lwd = lwd, lty = lty_sil)
+  )
+  kids$sil_right <- grid::linesGrob(
+    mesh$sil_right[, 1], mesh$sil_right[, 2],
+    default.units = "native",
+    gp = grid::gpar(col = col, lwd = lwd, lty = lty_sil)
+  )
+
+  if (show_rings) {
+    for (i in seq_along(mesh$rings)) {
+      rg <- mesh$rings[[i]]
+      kids[[paste0("ring_front_", i)]] <- grid::linesGrob(
+        rg$u[rg$front_idx], rg$v[rg$front_idx],
+        default.units = "native",
+        gp = grid::gpar(col = col, lwd = lwd)
+      )
+    }
+  }
+
+  for (i in seq_along(mesh$hz_rings)) {
+    rg <- mesh$hz_rings[[i]]
+    kids[[paste0("hz_front_", i)]] <- grid::linesGrob(
+      rg$u[rg$front_idx], rg$v[rg$front_idx],
+      default.units = "native",
+      gp = grid::gpar(col = hz_col, lwd = lwd * 1.4)
+    )
+  }
+
+  if (!wrap_vp) {
+    return(grid::gTree(children = kids, name = name, cl = "indicatrix_layer"))
+  }
+
+  b <- if (is.null(bounds)) si_bounds(mesh) else bounds
+  vp_outer <- grid::viewport(layout = grid::grid.layout(
+    1, 1, widths = diff(b$xlim), heights = diff(b$ylim), respect = TRUE
+  ))
+  vp_data <- grid::viewport(
+    layout.pos.row = 1, layout.pos.col = 1,
+    xscale = b$xlim, yscale = b$ylim
+  )
+
+  grid::gTree(
+    children = kids,
+    vp = grid::vpStack(vp_outer, vp_data),
+    name = name,
+    cl = "indicatrix"
+  )
+}
+
+#' Draw a single 3D soil indicatrix
+#'
+#' @inheritParams indicatrixGrob
+#' @param ... Additional arguments passed to [indicatrixGrob()].
+#' @param newpage Logical; start a new graphics page?
+#' @export
+si_plot <- function(mesh, ..., newpage = TRUE) {
+  if (newpage) grid::grid.newpage()
+  g <- indicatrixGrob(mesh, ...)
+  grid::grid.draw(g)
+  invisible(g)
+}
+
+#' Create a nested ghosted-shell temporal overlay grob
+#'
+#' Renders earlier time slices as translucent dashed wireframes beneath an
+#' active final shell (optionally shaded by 3D delta-flux relative to
+#' `delta_from`).
+#'
+#' @param field An `"indicatrix_field"` object.
+#' @param times Numeric vector of ordered time slices to overlay.
+#' @param delta_from Optional reference time for diverging delta-flux shading.
+#' @param z_range Depth range `c(z_min, z_max)`.
+#' @param ring_depths Depths of cross-section rings.
+#' @param r_scale Optional visual radius scaling factor (auto-locked across
+#'   `times` if `NULL`).
+#' @param yaw_deg Camera yaw in degrees.
+#' @param pitch_deg Camera pitch in degrees.
+#' @param projection `"oblique"` or `"orthographic"`.
+#' @param name Optional grob name.
+#' @return A `grid::gTree` of class `"indicatrix_overlay"`.
+#' @export
+si_overlay_grob <- function(
+  field,
+  times = field$times,
+  delta_from = times[1],
+  z_range = range(field$z),
+  ring_depths = pretty(z_range, n = 5),
+  r_scale = NULL,
+  yaw_deg = 0,
+  pitch_deg = 18,
+  projection = c("oblique", "orthographic"),
+  name = NULL
+) {
+  projection <- match.arg(projection)
+  if (is.null(r_scale)) {
+    max_c   <- max(field$C, na.rm = TRUE) * (1 + max(abs(field$asym), na.rm = TRUE))
+    r_scale <- (0.35 * max(diff(z_range), 1)) / max(max_c, 1e-6)
+  }
+
+  ref_sl <- if (!is.null(delta_from)) si_slice(field, delta_from) else NULL
+  n_t    <- length(times)
+
+  meshes <- lapply(seq_len(n_t), function(k) {
+    sl <- si_slice(field, times[k])
+    si_mesh(
+      slice       = sl,
+      ref_slice   = if (k == n_t) ref_sl else NULL,
+      z_range     = z_range,
+      ring_depths = ring_depths,
+      hz_depths   = field$hz_bounds,
+      r_scale     = r_scale,
+      yaw_deg     = yaw_deg,
+      pitch_deg   = pitch_deg,
+      projection  = projection
+    )
+  })
+
+  b <- si_bounds(meshes)
+  vp_outer <- grid::viewport(layout = grid::grid.layout(
+    1, 1, widths = diff(b$xlim), heights = diff(b$ylim), respect = TRUE
+  ))
+  vp_data <- grid::viewport(
+    layout.pos.row = 1, layout.pos.col = 1,
+    xscale = b$xlim, yscale = b$ylim
+  )
+
+  layers <- grid::gList()
+  if (n_t > 1L) {
+    alphas <- seq(0.28, 0.55, length.out = n_t - 1L)
+    for (k in seq_len(n_t - 1L)) {
+      layers[[paste0("ghost_", k)]] <- indicatrixGrob(
+        meshes[[k]],
+        fill_mode   = "none",
+        col         = grDevices::adjustcolor("#444444", alpha.f = alphas[k]),
+        lwd         = 0.85,
+        lty_sil     = "dashed",
+        show_rings  = FALSE,
+        show_spokes = FALSE,
+        show_axes   = FALSE,
+        wrap_vp     = FALSE
+      )
+    }
+  }
+
+  layers$active <- indicatrixGrob(
+    meshes[[n_t]],
+    fill_mode   = if (!is.null(ref_sl)) "delta" else "flat",
+    col         = "#1A1A1A",
+    lwd         = 1.25,
+    show_rings  = TRUE,
+    show_spokes = TRUE,
+    show_axes   = TRUE,
+    wrap_vp     = FALSE
+  )
+
+  grid::gTree(
+    children = layers,
+    vp = grid::vpStack(vp_outer, vp_data),
+    name = name,
+    cl = "indicatrix_overlay"
+  )
+}
+
+#' Draw a nested temporal overlay of soil indicatrices
+#'
+#' @inheritParams si_overlay_grob
+#' @param ... Additional arguments passed to [si_overlay_grob()].
+#' @param newpage Logical; start a new graphics page?
+#' @export
+si_overlay <- function(field, ..., newpage = TRUE) {
+  if (newpage) grid::grid.newpage()
+  g <- si_overlay_grob(field, ...)
+  grid::grid.draw(g)
+  invisible(g)
+}
+
+#' Draw a multi-pane chronosequence with locked global scales in pure grid
+#'
+#' @param field An `"indicatrix_field"` object.
+#' @param times Numeric vector of time slices to plot side-by-side.
+#' @param delta_from Optional reference time for diverging delta-flux shading.
+#' @param ncol Number of columns in the panel grid.
+#' @param r_scale Optional fixed visual radius scaling factor.
+#' @param yaw_deg Camera yaw in degrees.
+#' @param pitch_deg Camera pitch in degrees.
+#' @param projection `"oblique"` or `"orthographic"`.
+#' @param newpage Logical; start a new graphics page?
+#' @return Invisibly returns the list of rendered panel grobs.
+#' @export
+si_chronosequence <- function(
+  field,
+  times = field$times,
+  delta_from = NULL,
+  ncol = min(length(times), 4L),
+  r_scale = NULL,
+  yaw_deg = 0,
+  pitch_deg = 18,
+  projection = c("oblique", "orthographic"),
+  newpage = TRUE
+) {
+  projection <- match.arg(projection)
+  z_range    <- range(field$z)
+  r_depths   <- pretty(z_range, n = 5)
+  max_c      <- max(field$C, na.rm = TRUE) * (1 + max(abs(field$asym), na.rm = TRUE))
+  if (is.null(r_scale)) {
+    r_scale <- (0.35 * max(diff(z_range), 1)) / max(max_c, 1e-6)
+  }
+  scale_max <- max(max_c, 1e-3) * 1.05
+  n_ticks   <- if (length(times) > 1L) 2L else 3L
+
+  ref_sl <- if (!is.null(delta_from)) si_slice(field, delta_from) else NULL
+  meshes <- lapply(times, function(tk) {
+    si_mesh(
+      slice       = si_slice(field, tk),
+      ref_slice   = ref_sl,
+      z_range     = z_range,
+      ring_depths = r_depths,
+      hz_depths   = field$hz_bounds,
+      r_scale     = r_scale,
+      yaw_deg     = yaw_deg,
+      pitch_deg   = pitch_deg,
+      projection  = projection,
+      scale_max   = scale_max,
+      n_ticks     = n_ticks
+    )
+  })
+
+  bounds <- si_bounds(meshes)
+  dlim   <- if (!is.null(ref_sl)) {
+    max(vapply(meshes, function(m) max(abs(m$quads$val), 0), numeric(1)))
+  } else NULL
+
+  n_t  <- length(times)
+  nrow <- ceiling(n_t / ncol)
+  if (newpage) grid::grid.newpage()
+  grid::pushViewport(grid::viewport(layout = grid::grid.layout(nrow, ncol)))
+
+  grobs <- vector("list", n_t)
+  for (i in seq_len(n_t)) {
+    r <- ((i - 1L) %/% ncol) + 1L
+    c <- ((i - 1L) %% ncol) + 1L
+    grid::pushViewport(grid::viewport(layout.pos.row = r, layout.pos.col = c))
+    grobs[[i]] <- indicatrixGrob(
+      meshes[[i]],
+      fill_mode = if (!is.null(ref_sl)) "delta" else "flat",
+      delta_lim = dlim,
+      bounds    = bounds
+    )
+    grid::grid.draw(grobs[[i]])
+    grid::grid.text(
+      sprintf("t = %g", times[i]),
+      y = grid::unit(0.95, "npc"),
+      gp = grid::gpar(fontface = "bold", cex = 0.95)
+    )
+    grid::popViewport()
+  }
+  grid::popViewport()
+  invisible(grobs)
+}

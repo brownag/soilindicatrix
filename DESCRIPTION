@@ -1,0 +1,27 @@
+Package: soilindicatrix
+Title: 3D Soil Indicatrix Diagrams and Pedogenic Transport Visualization
+Version: 0.1.0
+Authors@R: person("Soil", "Indicatrix", email = "maintainer@example.com", role = c("aut", "cre"))
+Description: Constructs 3D soil indicatrix diagrams using 'grid' graphics,
+    accounting for land-surface slope, directional lateral accumulation, and
+    temporal pedogenic evolution. Integrates empirical 1D profiles from 'aqp'
+    with composable vertical-and-lateral transport models, multi-pane
+    chronosequences, nested temporal shells, animations, and 'ggplot2' layers.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Imports:
+    grid,
+    grDevices,
+    stats,
+    utils
+Suggests:
+    aqp,
+    av,
+    ggplot2 (>= 3.5.0),
+    gifski,
+    mpspline2,
+    ragg,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.2
