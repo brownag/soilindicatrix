@@ -16,7 +16,7 @@ geom_indicatrix(
   show_axes = TRUE,
   show_spokes = TRUE,
   ghost_earlier = TRUE,
-  show.legend = FALSE,
+  show.legend = NA,
   inherit.aes = TRUE,
   ...
 )
@@ -45,7 +45,8 @@ geom_indicatrix(
 \item{ghost_earlier}{Logical; when multiple groups share a panel, draw earlier
 groups as ghosted dashed wireframes beneath the final group?}
 
-\item{show.legend}{Logical; include this layer in legends?}
+\item{show.legend}{Logical; include this layer in legends? Defaults to \code{NA}
+(automatic legend when \code{fill} is mapped).}
 
 \item{inherit.aes}{Logical; inherit default aesthetics from \code{ggplot()}?}
 
