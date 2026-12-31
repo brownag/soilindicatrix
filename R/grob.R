@@ -1,3 +1,86 @@
+# Compact horizontal diverging colorbar grob
+si_colorbar_grob <- function(
+  lim,
+  palette = si_diverging_palette(),
+  alpha = 0.85,
+  title = NULL,
+  col = "#1A1A1A",
+  cex = 0.68,
+  width = grid::unit(0.45, "npc"),
+  name = "colorbar"
+) {
+  if (!is.finite(lim) || lim < 1e-12) lim <- 1
+  brks <- si_delta_breaks(lim, n = 5L)
+  labs <- vapply(brks, function(v) {
+    if (abs(v) < 1e-12) {
+      "0"
+    } else {
+      s <- format(signif(v, 3), trim = TRUE)
+      if (v > 0 && !startsWith(s, "+")) paste0("+", s) else s
+    }
+  }, character(1))
+
+  n_cols  <- 128L
+  u       <- seq(0, 1, length.out = n_cols)
+  rgb_mat <- grDevices::colorRamp(palette)(u)
+  cols    <- grDevices::rgb(
+    rgb_mat[, 1], rgb_mat[, 2], rgb_mat[, 3],
+    alpha = alpha * 255, maxColorValue = 255
+  )
+  mat <- matrix(cols, nrow = 1L, ncol = n_cols)
+
+  has_title <- !is.null(title) && nzchar(title)
+  bar_y <- if (has_title) grid::unit(7.0, "mm") else grid::unit(8.5, "mm")
+  bar_h <- if (has_title) grid::unit(3.6, "mm") else grid::unit(4.0, "mm")
+  tick_y0 <- bar_y - 0.5 * bar_h
+  tick_y1 <- tick_y0 - grid::unit(1.1, "mm")
+  lab_y   <- tick_y1 - grid::unit(0.7, "mm")
+  xs      <- grid::unit(seq(0, 1, length.out = length(brks)), "npc")
+
+  kids <- grid::gList()
+  if (has_title) {
+    kids$title <- grid::textGrob(
+      label = title,
+      x = grid::unit(0.5, "npc"),
+      y = grid::unit(1, "npc") - grid::unit(1.2, "mm"),
+      just = "top",
+      gp = grid::gpar(cex = cex, fontface = "bold", col = col)
+    )
+  }
+  kids$gradient <- grid::rasterGrob(
+    image = mat,
+    x = grid::unit(0.5, "npc"),
+    y = bar_y,
+    width = grid::unit(1, "npc"),
+    height = bar_h,
+    interpolate = TRUE
+  )
+  kids$border <- grid::rectGrob(
+    x = grid::unit(0.5, "npc"),
+    y = bar_y,
+    width = grid::unit(1, "npc"),
+    height = bar_h,
+    gp = grid::gpar(fill = NA, col = col, lwd = 0.7)
+  )
+  kids$ticks <- grid::segmentsGrob(
+    x0 = xs, x1 = xs, y0 = tick_y0, y1 = tick_y1,
+    gp = grid::gpar(col = col, lwd = 0.7)
+  )
+  kids$labels <- grid::textGrob(
+    label = labs,
+    x = xs,
+    y = lab_y,
+    just = "top",
+    gp = grid::gpar(cex = cex * 0.9, col = col)
+  )
+
+  vp_bar <- grid::viewport(
+    x = 0.5, y = 0.5,
+    width = width, height = grid::unit(1, "npc")
+  )
+  grid::gTree(children = kids, vp = vp_bar, name = name, cl = "indicatrix_colorbar")
+}
+
 #' Create a grid grob for a 3D soil indicatrix
 #'
 #' @param mesh An `"indicatrix_mesh"` produced by [si_mesh()].
@@ -6,6 +89,13 @@
 #' @param flat_fill Fill color used when `fill_mode == "flat"`.
 #' @param delta_lim Optional symmetric scalar limit for diverging delta shading.
 #' @param delta_alpha Opacity for delta-flux surface quads.
+#' @param delta_col_fn Optional color-mapping function taking `mesh$quads$val`
+#'   and returning a vector of hex colors (used e.g. by `ggplot2` scale
+#'   overrides). If `NULL`, uses the built-in diverging palette.
+#' @param show_legend Logical; draw a compact horizontal delta-flux colorbar
+#'   below the plot when `wrap_vp = TRUE` and `fill_mode == "delta"`?
+#' @param legend_title Optional title for the delta-flux colorbar. Defaults to
+#'   `paste0("\u0394 ", mesh$var)` when `mesh$var` is available.
 #' @param col Line and label color.
 #' @param lwd Base line width.
 #' @param lty_sil Silhouette wall line type.
@@ -27,6 +117,9 @@ indicatrixGrob <- function(
   flat_fill = grDevices::adjustcolor("#4E79A7", alpha.f = 0.18),
   delta_lim = NULL,
   delta_alpha = 0.85,
+  delta_col_fn = NULL,
+  show_legend = TRUE,
+  legend_title = NULL,
   col = "#1A1A1A",
   lwd = 1.1,
   lty_sil = "solid",
@@ -42,7 +135,11 @@ indicatrixGrob <- function(
   kids <- grid::gList()
 
   if (fill_mode == "delta" && length(mesh$quads$val) > 0L) {
-    q_cols <- map_diverging_col(mesh$quads$val, lim = delta_lim, alpha = delta_alpha)
+    q_cols <- if (!is.null(delta_col_fn)) {
+      delta_col_fn(mesh$quads$val)
+    } else {
+      map_diverging_col(mesh$quads$val, lim = delta_lim, alpha = delta_alpha)
+    }
     kids$surface_quads <- grid::polygonGrob(
       x = mesh$quads$x, y = mesh$quads$y, id = mesh$quads$id,
       default.units = "native",
@@ -150,7 +247,7 @@ indicatrixGrob <- function(
   }
 
   b <- if (is.null(bounds)) si_bounds(mesh) else bounds
-  vp_outer <- grid::viewport(layout = grid::grid.layout(
+  vp_aspect <- grid::viewport(layout = grid::grid.layout(
     1, 1, widths = diff(b$xlim), heights = diff(b$ylim), respect = TRUE
   ))
   vp_data <- grid::viewport(
@@ -158,9 +255,49 @@ indicatrixGrob <- function(
     xscale = b$xlim, yscale = b$ylim
   )
 
-  grid::gTree(
+  has_cbar <- fill_mode == "delta" && isTRUE(show_legend) && length(mesh$quads$val) > 0L
+  if (!has_cbar) {
+    return(grid::gTree(
+      children = kids,
+      vp = grid::vpStack(vp_aspect, vp_data),
+      name = name,
+      cl = "indicatrix"
+    ))
+  }
+
+  eff_lim <- if (is.null(delta_lim)) max(abs(mesh$quads$val), na.rm = TRUE) else delta_lim
+  ttl <- if (!is.null(legend_title)) {
+    legend_title
+  } else if (!is.null(mesh$var)) {
+    paste0("\u0394 ", mesh$var)
+  } else {
+    "\u0394"
+  }
+
+  plot_grob <- grid::gTree(
     children = kids,
-    vp = grid::vpStack(vp_outer, vp_data),
+    vp = grid::vpStack(
+      grid::viewport(layout.pos.row = 1, layout.pos.col = 1),
+      vp_aspect,
+      vp_data
+    ),
+    cl = "indicatrix_plot"
+  )
+  cbar_grob <- si_colorbar_grob(
+    lim = eff_lim, alpha = delta_alpha, title = ttl, col = col
+  )
+  cbar_grob$vp <- grid::vpStack(
+    grid::viewport(layout.pos.row = 2, layout.pos.col = 1),
+    cbar_grob$vp
+  )
+
+  vp_page <- grid::viewport(layout = grid::grid.layout(
+    2L, 1L,
+    heights = grid::unit.c(grid::unit(1, "null"), grid::unit(14, "mm"))
+  ))
+  grid::gTree(
+    children = grid::gList(plot = plot_grob, colorbar = cbar_grob),
+    vp = vp_page,
     name = name,
     cl = "indicatrix"
   )
@@ -195,6 +332,9 @@ si_plot <- function(mesh, ..., newpage = TRUE) {
 #' @param yaw_deg Camera yaw in degrees.
 #' @param pitch_deg Camera pitch in degrees.
 #' @param projection `"oblique"` or `"orthographic"`.
+#' @param show_legend Logical; draw a compact horizontal delta-flux colorbar
+#'   below the plot when `delta_from` is non-`NULL`?
+#' @param legend_title Optional title for the delta-flux colorbar.
 #' @param name Optional grob name.
 #' @return A `grid::gTree` of class `"indicatrix_overlay"`.
 #' @export
@@ -208,6 +348,8 @@ si_overlay_grob <- function(
   yaw_deg = 0,
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
+  show_legend = TRUE,
+  legend_title = NULL,
   name = NULL
 ) {
   projection <- match.arg(projection)
@@ -261,9 +403,14 @@ si_overlay_grob <- function(
     }
   }
 
+  dlim <- if (!is.null(ref_sl) && length(meshes[[n_t]]$quads$val) > 0L) {
+    max(abs(meshes[[n_t]]$quads$val), na.rm = TRUE)
+  } else NULL
+
   layers$active <- indicatrixGrob(
     meshes[[n_t]],
     fill_mode   = if (!is.null(ref_sl)) "delta" else "flat",
+    delta_lim   = dlim,
     col         = "#1A1A1A",
     lwd         = 1.25,
     show_rings  = TRUE,
@@ -272,9 +419,46 @@ si_overlay_grob <- function(
     wrap_vp     = FALSE
   )
 
-  grid::gTree(
+  has_cbar <- !is.null(dlim) && isTRUE(show_legend)
+  if (!has_cbar) {
+    return(grid::gTree(
+      children = layers,
+      vp = grid::vpStack(vp_outer, vp_data),
+      name = name,
+      cl = "indicatrix_overlay"
+    ))
+  }
+
+  ttl <- if (!is.null(legend_title)) {
+    legend_title
+  } else if (!is.null(field$var)) {
+    paste0("\u0394 ", field$var)
+  } else {
+    "\u0394"
+  }
+
+  plot_grob <- grid::gTree(
     children = layers,
-    vp = grid::vpStack(vp_outer, vp_data),
+    vp = grid::vpStack(
+      grid::viewport(layout.pos.row = 1, layout.pos.col = 1),
+      vp_outer,
+      vp_data
+    ),
+    cl = "indicatrix_overlay_plot"
+  )
+  cbar_grob <- si_colorbar_grob(lim = dlim, title = ttl)
+  cbar_grob$vp <- grid::vpStack(
+    grid::viewport(layout.pos.row = 2, layout.pos.col = 1),
+    cbar_grob$vp
+  )
+
+  vp_page <- grid::viewport(layout = grid::grid.layout(
+    2L, 1L,
+    heights = grid::unit.c(grid::unit(1, "null"), grid::unit(14, "mm"))
+  ))
+  grid::gTree(
+    children = grid::gList(plot = plot_grob, colorbar = cbar_grob),
+    vp = vp_page,
     name = name,
     cl = "indicatrix_overlay"
   )
@@ -303,6 +487,9 @@ si_overlay <- function(field, ..., newpage = TRUE) {
 #' @param yaw_deg Camera yaw in degrees.
 #' @param pitch_deg Camera pitch in degrees.
 #' @param projection `"oblique"` or `"orthographic"`.
+#' @param show_legend Logical; draw a shared horizontal delta-flux colorbar
+#'   below the panels when `delta_from` is non-`NULL`?
+#' @param legend_title Optional title for the delta-flux colorbar.
 #' @param newpage Logical; start a new graphics page?
 #' @return Invisibly returns the list of rendered panel grobs.
 #' @export
@@ -315,6 +502,8 @@ si_chronosequence <- function(
   yaw_deg = 0,
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
+  show_legend = TRUE,
+  legend_title = NULL,
   newpage = TRUE
 ) {
   projection <- match.arg(projection)
@@ -349,10 +538,23 @@ si_chronosequence <- function(
     max(vapply(meshes, function(m) max(abs(m$quads$val), 0), numeric(1)))
   } else NULL
 
-  n_t  <- length(times)
-  nrow <- ceiling(n_t / ncol)
+  n_t      <- length(times)
+  nrow     <- ceiling(n_t / ncol)
+  has_cbar <- !is.null(ref_sl) && isTRUE(show_legend)
+
   if (newpage) grid::grid.newpage()
-  grid::pushViewport(grid::viewport(layout = grid::grid.layout(nrow, ncol)))
+  if (has_cbar) {
+    lay <- grid::grid.layout(
+      nrow + 1L, ncol,
+      heights = grid::unit.c(
+        rep(grid::unit(1, "null"), nrow),
+        grid::unit(14, "mm")
+      )
+    )
+  } else {
+    lay <- grid::grid.layout(nrow, ncol)
+  }
+  grid::pushViewport(grid::viewport(layout = lay))
 
   grobs <- vector("list", n_t)
   for (i in seq_len(n_t)) {
@@ -361,9 +563,10 @@ si_chronosequence <- function(
     grid::pushViewport(grid::viewport(layout.pos.row = r, layout.pos.col = c))
     grobs[[i]] <- indicatrixGrob(
       meshes[[i]],
-      fill_mode = if (!is.null(ref_sl)) "delta" else "flat",
-      delta_lim = dlim,
-      bounds    = bounds
+      fill_mode   = if (!is.null(ref_sl)) "delta" else "flat",
+      delta_lim   = dlim,
+      show_legend = FALSE,
+      bounds      = bounds
     )
     grid::grid.draw(grobs[[i]])
     grid::grid.text(
@@ -373,6 +576,23 @@ si_chronosequence <- function(
     )
     grid::popViewport()
   }
+
+  if (has_cbar) {
+    ttl <- if (!is.null(legend_title)) {
+      legend_title
+    } else if (!is.null(field$var)) {
+      paste0("\u0394 ", field$var)
+    } else {
+      "\u0394"
+    }
+    grid::pushViewport(grid::viewport(
+      layout.pos.row = nrow + 1L,
+      layout.pos.col = seq_len(ncol)
+    ))
+    grid::grid.draw(si_colorbar_grob(lim = dlim, title = ttl))
+    grid::popViewport()
+  }
+
   grid::popViewport()
   invisible(grobs)
 }
