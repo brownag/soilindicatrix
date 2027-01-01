@@ -14,12 +14,12 @@ geom_indicatrix(
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
   show_axes = TRUE,
-  show_slope = TRUE,
   show_spokes = TRUE,
   ghost_earlier = TRUE,
   show.legend = NA,
   inherit.aes = TRUE,
-  ...
+  ...,
+  show_slope = TRUE
 )
 }
 \arguments{
@@ -41,8 +41,6 @@ geom_indicatrix(
 
 \item{show_axes}{Logical; draw Z-axis and sloped scale bar?}
 
-\item{show_slope}{Logical; draw the slope-angle construction?}
-
 \item{show_spokes}{Logical; draw radial spokes on top surface cap?}
 
 \item{ghost_earlier}{Logical; when multiple groups share a panel, draw earlier
@@ -54,6 +52,8 @@ groups as ghosted dashed wireframes beneath the final group?}
 \item{inherit.aes}{Logical; inherit default aesthetics from \code{ggplot()}?}
 
 \item{...}{Additional parameters passed to \code{ggplot2::layer()}.}
+
+\item{show_slope}{Logical; draw the slope-angle construction?}
 }
 \description{
 Maps soil property magnitude to \code{x} and soil depth to \code{y}, with optional

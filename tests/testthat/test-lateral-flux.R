@@ -73,6 +73,15 @@ test_that("lateral flux is NULL without a lateral process or for data-frame fiel
   expect_null(fld_df$lateral_flux)
 })
 
+test_that("si_as_spc_df rejects a lateral_flux property collision", {
+  m <- matrix(0.2, 2L, 2L)
+  fld <- new_indicatrix_field(
+    z = 1:2, times = 1:2, C = m, asym = m, shift = m,
+    lateral_flux = matrix(-1, 2L, 2L), var = "lateral_flux"
+  )
+  expect_error(si_as_spc_df(fld), "lateral_flux")
+})
+
 test_that("si_slice interpolates lateral flux linearly", {
   fld <- flux_setup()$fld
   sl <- si_slice(fld, t = 5)

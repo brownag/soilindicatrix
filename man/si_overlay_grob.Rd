@@ -14,11 +14,11 @@ si_overlay_grob(
   yaw_deg = 0,
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
-  show_slope = TRUE,
-  show_flux = FALSE,
   show_legend = TRUE,
   legend_title = NULL,
-  name = NULL
+  name = NULL,
+  show_slope = TRUE,
+  show_flux = FALSE
 )
 }
 \arguments{
@@ -41,6 +41,13 @@ si_overlay_grob(
 
 \item{projection}{\code{"oblique"} or \code{"orthographic"}.}
 
+\item{show_legend}{Logical; draw a compact horizontal delta-flux colorbar
+below the plot when \code{delta_from} is non-\code{NULL}?}
+
+\item{legend_title}{Optional title for the delta-flux colorbar.}
+
+\item{name}{Optional grob name.}
+
 \item{show_slope}{Logical; draw the slope-angle construction on the active
 shell?}
 
@@ -48,13 +55,6 @@ shell?}
 shell? Arrow length is relative to the field's maximum absolute flux;
 rates below 15\% of that maximum get no arrow. The flux is diagnostic.
 Requires a field evolved with \code{\link[=si_lateral]{si_lateral()}} and \code{\link[=si_evolve]{si_evolve()}}.}
-
-\item{show_legend}{Logical; draw a compact horizontal delta-flux colorbar
-below the plot when \code{delta_from} is non-\code{NULL}?}
-
-\item{legend_title}{Optional title for the delta-flux colorbar.}
-
-\item{name}{Optional grob name.}
 }
 \value{
 A \code{grid::gTree} of class \code{"indicatrix_overlay"}.

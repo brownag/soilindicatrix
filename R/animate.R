@@ -32,13 +32,13 @@ si_animate <- function(
   yaw_range = c(-25, 25),
   pitch_deg = 18,
   projection = c("orthographic", "oblique"),
-  show_slope = TRUE,
   show_delta = TRUE,
   ghost_initial = TRUE,
   r_scale = NULL,
   width = 800,
   height = 900,
-  res = 144
+  res = 144,
+  show_slope = TRUE
 ) {
   if (!inherits(field, "indicatrix_field")) {
     stop("`field` must be an 'indicatrix_field' object.", call. = FALSE)

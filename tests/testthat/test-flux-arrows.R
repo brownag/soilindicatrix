@@ -103,19 +103,23 @@ test_that("shallow depth ranges keep arrow length and endpoints in bounds", {
 })
 
 test_that("non-finite flux in one time column does not hide finite arrows", {
-  fld <- flux_field()
-  fld$lateral_flux[1L, 2L] <- NA_real_
-  ov <- si_overlay_grob(fld, times = c(0, 10), delta_from = NULL,
-                        show_flux = TRUE)
-  expect_false(is.null(find_named_grob(ov$children[[2L]], "flux_arrows")))
-
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
-  panels <- si_chronosequence(
-    fld, times = c(0, 10), show_flux = TRUE, delta_from = NULL,
-    newpage = FALSE
-  )
-  expect_false(is.null(find_named_grob(panels[[1L]], "flux_arrows")))
+
+  fld0 <- flux_field()
+  for (bad in c(NA_real_, Inf, -Inf)) {
+    fld <- fld0
+    fld$lateral_flux[1L, 2L] <- bad
+    ov <- si_overlay_grob(fld, times = c(0, 10), delta_from = NULL,
+                          show_flux = TRUE)
+    expect_false(is.null(find_named_grob(ov$children[[2L]], "flux_arrows")))
+
+    panels <- si_chronosequence(
+      fld, times = c(0, 10), show_flux = TRUE, delta_from = NULL,
+      newpage = FALSE
+    )
+    expect_false(is.null(find_named_grob(panels[[1L]], "flux_arrows")))
+  }
 })
 
 test_that("zero slope stores zero arrows and draws nothing without error", {

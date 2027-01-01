@@ -444,11 +444,11 @@ si_overlay_grob <- function(
   yaw_deg = 0,
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
-  show_slope = TRUE,
-  show_flux = FALSE,
   show_legend = TRUE,
   legend_title = NULL,
-  name = NULL
+  name = NULL,
+  show_slope = TRUE,
+  show_flux = FALSE
 ) {
   projection <- match.arg(projection)
   flux_max <- field_flux_max(field, show_flux)
@@ -609,11 +609,11 @@ si_chronosequence <- function(
   yaw_deg = 0,
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
-  show_slope = TRUE,
-  show_flux = FALSE,
   show_legend = TRUE,
   legend_title = NULL,
-  newpage = TRUE
+  newpage = TRUE,
+  show_slope = TRUE,
+  show_flux = FALSE
 ) {
   projection <- match.arg(projection)
   flux_max <- field_flux_max(field, show_flux)

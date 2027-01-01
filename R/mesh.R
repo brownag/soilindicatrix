@@ -1,7 +1,8 @@
 # Maximum finite absolute lateral flux, or 0 when none are finite
 si_flux_scale_max <- function(flux) {
   vals <- abs(flux)
-  if (any(is.finite(vals))) max(vals, na.rm = TRUE) else 0
+  vals <- vals[is.finite(vals)]
+  if (length(vals)) max(vals) else 0
 }
 
 # Helper: contiguous index path around a closed azimuthal ring

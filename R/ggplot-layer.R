@@ -275,12 +275,12 @@ geom_indicatrix <- function(
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
   show_axes = TRUE,
-  show_slope = TRUE,
   show_spokes = TRUE,
   ghost_earlier = TRUE,
   show.legend = NA,
   inherit.aes = TRUE,
-  ...
+  ...,
+  show_slope = TRUE
 ) {
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     stop("Package 'ggplot2' is required for `geom_indicatrix()`.", call. = FALSE)

@@ -113,6 +113,12 @@ si_as_spc_df <- function(field, id_prefix = "sim") {
   if (!inherits(field, "indicatrix_field")) {
     stop("`field` must be an 'indicatrix_field' object.", call. = FALSE)
   }
+  if (!is.null(field$lateral_flux) && identical(field$var, "lateral_flux")) {
+    stop(
+      "`field$var` cannot be 'lateral_flux' when the field has stored lateral flux.",
+      call. = FALSE
+    )
+  }
   dz <- if (length(field$z) > 1L) diff(field$z[1:2]) else 1
   do.call(rbind, lapply(seq_along(field$times), function(k) {
     df <- data.frame(
