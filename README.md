@@ -40,7 +40,7 @@ lateral pedogenic transport simulations.
 
 ``` r
 # Install the development version from local source or GitHub
-# pak::pak("your-org/soilindicatrix")
+# pak::pak("brownag/soilindicatrix")
 ```
 
 ## Example 1: Argillic Horizon Development on a Sloping Backslope
