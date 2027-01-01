@@ -9,6 +9,13 @@ stop_no_lateral_flux <- function() {
   )
 }
 
+# Shared field-wide flux scale for overlay and chronosequence panels
+field_flux_max <- function(field, show_flux) {
+  if (!isTRUE(show_flux)) return(NULL)
+  if (is.null(field$lateral_flux)) stop_no_lateral_flux()
+  si_flux_scale_max(field$lateral_flux)
+}
+
 # Compact horizontal diverging colorbar grob
 si_colorbar_grob <- function(
   lim,
@@ -444,10 +451,7 @@ si_overlay_grob <- function(
   name = NULL
 ) {
   projection <- match.arg(projection)
-  if (isTRUE(show_flux) && is.null(field$lateral_flux)) {
-    stop_no_lateral_flux()
-  }
-  flux_max <- if (isTRUE(show_flux)) max(abs(field$lateral_flux)) else NULL
+  flux_max <- field_flux_max(field, show_flux)
   if (is.null(r_scale)) {
     max_c   <- max(field$C, na.rm = TRUE) * (1 + max(abs(field$asym), na.rm = TRUE))
     r_scale <- (0.35 * max(diff(z_range), 1)) / max(max_c, 1e-6)
@@ -612,10 +616,7 @@ si_chronosequence <- function(
   newpage = TRUE
 ) {
   projection <- match.arg(projection)
-  if (isTRUE(show_flux) && is.null(field$lateral_flux)) {
-    stop_no_lateral_flux()
-  }
-  flux_max <- if (isTRUE(show_flux)) max(abs(field$lateral_flux)) else NULL
+  flux_max <- field_flux_max(field, show_flux)
   z_range    <- range(field$z)
   r_depths   <- pretty(z_range, n = 5)
   max_c      <- max(field$C, na.rm = TRUE) * (1 + max(abs(field$asym), na.rm = TRUE))

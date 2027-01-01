@@ -1,3 +1,9 @@
+# Maximum finite absolute lateral flux, or 0 when none are finite
+si_flux_scale_max <- function(flux) {
+  vals <- abs(flux)
+  if (any(is.finite(vals))) max(vals, na.rm = TRUE) else 0
+}
+
 # Helper: contiguous index path around a closed azimuthal ring
 ring_arc <- function(n, start, end) {
   if (start <= end) start:end else c(start:n, 1:end)
@@ -189,13 +195,15 @@ si_mesh <- function(
     if (length(hz_keep)) hz_rings <- lapply(hz_keep, eval_ring)
   }
 
-  z_span <- max(diff(z_range), 1)
+  z_span    <- max(diff(z_range), 1)
+  flux_span <- diff(z_range)
+  if (!is.finite(flux_span) || flux_span <= 0) flux_span <- 1
 
   flux_arrows <- NULL
   if (is.function(slice$lateral_flux)) {
     flux_fn <- slice$lateral_flux
     fmax <- if (is.null(flux_max)) {
-      max(abs(flux_fn(z_grid)), na.rm = TRUE)
+      si_flux_scale_max(flux_fn(z_grid))
     } else {
       flux_max
     }
@@ -205,7 +213,7 @@ si_mesh <- function(
     if (!is.finite(fmax) || fmax <= 0) {
       flux_arrows <- empty_arrows
     } else {
-      z_flux <- z_range[1] + (seq_len(10L) - 0.5) / 10 * z_span
+      z_flux <- z_range[1] + (seq_len(10L) - 0.5) / 10 * flux_span
       q      <- flux_fn(z_flux)
       keep   <- is.finite(q) & abs(q) >= 0.15 * fmax
       u0 <- numeric(0); v0 <- numeric(0)
@@ -217,7 +225,7 @@ si_mesh <- function(
         pos  <- unique(round(seq(1, length(fi),
                                 length.out = min(5L, length(fi)))))
         idx  <- fi[pos]
-        d    <- 0.12 * z_span * q[k] / fmax
+        d    <- 0.12 * flux_span * q[k] / fmax
         off  <- project_pts(d * cos(beta), 0, d * sin(beta))
         u0 <- c(u0, ring$u[idx])
         v0 <- c(v0, ring$v[idx])

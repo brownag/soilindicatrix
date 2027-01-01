@@ -23,25 +23,6 @@ make_slope_mesh <- function(
   )
 }
 
-grob_children <- function(g) {
-  out <- list()
-  if (!is.null(g$children)) out <- c(out, g$children)
-  if (!is.null(g$grobs)) out <- c(out, g$grobs)
-  Filter(Negate(is.null), out)
-}
-
-find_named_grob <- function(g, name) {
-  if (is.null(g)) return(NULL)
-  if (identical(g$name, name)) return(g)
-  for (ch in grob_children(g)) {
-    found <- find_named_grob(ch, name)
-    if (!is.null(found)) return(found)
-  }
-  NULL
-}
-
-has_named_grob <- function(g, name) !is.null(find_named_grob(g, name))
-
 grob_xy <- function(g) {
   list(x = as.numeric(g$x), y = as.numeric(g$y))
 }
@@ -143,6 +124,6 @@ test_that("geom_indicatrix exposes show_slope and omits the arc when false", {
   expect_no_warning(gt_off <- ggplot2::ggplotGrob(p_off))
   expect_false(has_named_grob(gt_off, "slope_arc"))
 
-  gt_default <- ggplot2::ggplotGrob(p_default)
+  expect_no_warning(gt_default <- ggplot2::ggplotGrob(p_default))
   expect_true(has_named_grob(gt_default, "slope_arc"))
 })

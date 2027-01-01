@@ -14,31 +14,15 @@ flux_field <- function(slope_deg = 25, azimuth_offset_deg = 180,
 }
 
 flux_mesh <- function(fld = flux_field(), t = 20, yaw_deg = 0,
-                      projection = "oblique", flux_max = NULL) {
+                      projection = "oblique", flux_max = NULL,
+                      z_range = c(0, 100)) {
   si_mesh(
     si_slice(fld, t),
-    z_range = c(0, 100),
+    z_range = z_range,
     yaw_deg = yaw_deg,
     projection = projection,
     flux_max = flux_max
   )
-}
-
-grob_children <- function(g) {
-  out <- list()
-  if (!is.null(g$children)) out <- c(out, g$children)
-  if (!is.null(g$grobs)) out <- c(out, g$grobs)
-  Filter(Negate(is.null), out)
-}
-
-find_named_grob <- function(g, name) {
-  if (is.null(g)) return(NULL)
-  if (identical(g$name, name)) return(g)
-  for (ch in grob_children(g)) {
-    found <- find_named_grob(ch, name)
-    if (!is.null(found)) return(found)
-  }
-  NULL
 }
 
 arrow_lengths <- function(mesh) {
@@ -68,9 +52,11 @@ test_that("doubling flux_max never lengthens arrows and halves shared depths", {
   len2 <- arrow_lengths(m2)
   expect_gt(length(len2), 0L)
   expect_true(all(len2 <= max(len1) + 1e-8))
-  expect_true(all(vapply(len2, function(x) {
-    any(abs(len1 / 2 - x) < 1e-8)
-  }, logical(1))))
+  key1 <- paste(round(m1$flux_arrows$u0, 8), round(m1$flux_arrows$v0, 8))
+  key2 <- paste(round(m2$flux_arrows$u0, 8), round(m2$flux_arrows$v0, 8))
+  idx <- match(key2, key1)
+  expect_false(anyNA(idx))
+  expect_equal(len2, len1[idx] / 2, tolerance = 1e-8)
 })
 
 test_that("azimuth_offset_deg = 0 reverses arrow direction", {
@@ -102,6 +88,34 @@ test_that("arrow ends stay inside si_bounds for yaws and projections", {
       expect_true(all(fa$v1 >= b$ylim[1L] & fa$v1 <= b$ylim[2L]))
     }
   }
+})
+
+test_that("shallow depth ranges keep arrow length and endpoints in bounds", {
+  mesh <- flux_mesh(z_range = c(0, 0.5))
+  fa <- mesh$flux_arrows
+  expect_gt(length(fa$u0), 0L)
+  expect_lte(max(arrow_lengths(mesh)), 0.12 * 0.5 + 1e-8)
+  b <- si_bounds(mesh)
+  expect_true(all(fa$u0 >= b$xlim[1L] & fa$u0 <= b$xlim[2L]))
+  expect_true(all(fa$u1 >= b$xlim[1L] & fa$u1 <= b$xlim[2L]))
+  expect_true(all(fa$v0 >= b$ylim[1L] & fa$v0 <= b$ylim[2L]))
+  expect_true(all(fa$v1 >= b$ylim[1L] & fa$v1 <= b$ylim[2L]))
+})
+
+test_that("non-finite flux in one time column does not hide finite arrows", {
+  fld <- flux_field()
+  fld$lateral_flux[1L, 2L] <- NA_real_
+  ov <- si_overlay_grob(fld, times = c(0, 10), delta_from = NULL,
+                        show_flux = TRUE)
+  expect_false(is.null(find_named_grob(ov$children[[2L]], "flux_arrows")))
+
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  panels <- si_chronosequence(
+    fld, times = c(0, 10), show_flux = TRUE, delta_from = NULL,
+    newpage = FALSE
+  )
+  expect_false(is.null(find_named_grob(panels[[1L]], "flux_arrows")))
 })
 
 test_that("zero slope stores zero arrows and draws nothing without error", {

@@ -83,14 +83,6 @@ si_evolve <- function(init, model, times,
   p_lat <- if (length(lat_list)) lat_list[[length(lat_list)]]$params else NULL
   dir_sign <- if (!is.null(p_lat)) cos(p_lat$azimuth_offset_deg * pi / 180) else NULL
 
-  flux_mat <- if (!is.null(p_lat)) {
-    mat <- matrix(0, nrow = N, ncol = n_t)
-    mat[, 1] <- dir_sign * pmax(0, -dv_dz) * sin(beta) * C
-    mat
-  } else {
-    NULL
-  }
-
   if (n_t > 1L) {
     for (k in 2:n_t) {
       t_target <- times[k]
@@ -132,12 +124,17 @@ si_evolve <- function(init, model, times,
 
       C_mat[, k] <- C
       if (!is.null(p_lat)) {
-        flux_mat[, k] <- dir_sign * pmax(0, -dv_dz) * sin(beta) * C
         norm_lat <- asym_acc / (max(C) + 1e-6)
         asym_mat[, k] <- dir_sign * 0.85 * tanh(p_lat$asym_gain * norm_lat)
         shft_mat[, k] <- dir_sign * p_lat$drift_gain * norm_lat * max(C)
       }
     }
+  }
+
+  flux_mat <- if (!is.null(p_lat)) {
+    dir_sign * pmax(0, -dv_dz) * sin(beta) * C_mat
+  } else {
+    NULL
   }
 
   new_indicatrix_field(
