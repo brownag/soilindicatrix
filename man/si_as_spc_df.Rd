@@ -13,7 +13,8 @@ si_as_spc_df(field, id_prefix = "sim")
 }
 \value{
 A \code{data.frame} with columns \code{id}, \code{time}, \code{top}, \code{bottom},
-\verb{<field$var>}, \code{asym}, and \code{shift}.
+\verb{<field$var>}, \code{asym}, and \code{shift}, plus \code{lateral_flux} when the field has
+stored lateral flux.
 }
 \description{
 Convert an indicatrix_field into a horizon-level data frame

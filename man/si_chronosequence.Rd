@@ -15,7 +15,9 @@ si_chronosequence(
   projection = c("oblique", "orthographic"),
   show_legend = TRUE,
   legend_title = NULL,
-  newpage = TRUE
+  newpage = TRUE,
+  show_slope = TRUE,
+  show_flux = FALSE
 )
 }
 \arguments{
@@ -41,6 +43,13 @@ below the panels when \code{delta_from} is non-\code{NULL}?}
 \item{legend_title}{Optional title for the delta-flux colorbar.}
 
 \item{newpage}{Logical; start a new graphics page?}
+
+\item{show_slope}{Logical; draw the slope-angle construction on each panel?}
+
+\item{show_flux}{Logical; draw surface lateral flux arrows on each panel?
+Arrow length is relative to one shared \code{flux_max} for the field; rates
+below 15\% of that maximum get no arrow. The flux is diagnostic. Requires
+a field evolved with \code{\link[=si_lateral]{si_lateral()}} and \code{\link[=si_evolve]{si_evolve()}}.}
 }
 \value{
 Invisibly returns the list of rendered panel grobs.

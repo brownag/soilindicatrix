@@ -1,3 +1,10 @@
+# Maximum finite absolute lateral flux, or 0 when none are finite
+si_flux_scale_max <- function(flux) {
+  vals <- abs(flux)
+  vals <- vals[is.finite(vals)]
+  if (length(vals)) max(vals) else 0
+}
+
 # Helper: contiguous index path around a closed azimuthal ring
 ring_arc <- function(n, start, end) {
   if (start <= end) start:end else c(start:n, 1:end)
@@ -58,7 +65,15 @@ map_diverging_col <- function(x, lim = NULL, alpha = 0.88,
 #'   shared value across panels in multi-pane plots for consistent scale bars.
 #' @param n_ticks Target number of positive tick intervals on each side of zero
 #'   along the radial scale bar.
-#' @return A list of class `"indicatrix_mesh"`.
+#' @param flux_max Optional upper limit for absolute lateral flux used to scale
+#'   surface arrow lengths. Arrow length is relative to `flux_max`; depths with
+#'   absolute flux below 15% of `flux_max` get no arrow. If `NULL`, the maximum
+#'   absolute flux over the mesh depths is used. A `flux_max` of zero gives no
+#'   arrows. The flux is diagnostic.
+#' @return A list of class `"indicatrix_mesh"`. When the slice carries a
+#'   `lateral_flux` closure, `flux_arrows` holds projected arrow start and end
+#'   coordinates (`u0`, `v0`, `u1`, `v1`) ordered by decreasing camera depth;
+#'   otherwise it is `NULL`.
 #' @export
 si_mesh <- function(
   slice,
@@ -73,7 +88,8 @@ si_mesh <- function(
   n_z = 64,
   n_phi = 72,
   scale_max = NULL,
-  n_ticks = 3
+  n_ticks = 3,
+  flux_max = NULL
 ) {
   projection <- match.arg(projection)
   beta  <- slice$slope_deg * pi / 180
@@ -180,7 +196,55 @@ si_mesh <- function(
     if (length(hz_keep)) hz_rings <- lapply(hz_keep, eval_ring)
   }
 
-  z_span <- max(diff(z_range), 1)
+  z_span    <- max(diff(z_range), 1)
+  flux_span <- diff(z_range)
+  if (!is.finite(flux_span) || flux_span <= 0) flux_span <- 1
+
+  flux_arrows <- NULL
+  if (is.function(slice$lateral_flux)) {
+    flux_fn <- slice$lateral_flux
+    fmax <- if (is.null(flux_max)) {
+      si_flux_scale_max(flux_fn(z_grid))
+    } else {
+      flux_max
+    }
+    empty_arrows <- list(
+      u0 = numeric(0), v0 = numeric(0), u1 = numeric(0), v1 = numeric(0)
+    )
+    if (!is.finite(fmax) || fmax <= 0) {
+      flux_arrows <- empty_arrows
+    } else {
+      z_flux <- z_range[1] + (seq_len(10L) - 0.5) / 10 * flux_span
+      q      <- flux_fn(z_flux)
+      keep   <- is.finite(q) & abs(q) >= 0.15 * fmax
+      u0 <- numeric(0); v0 <- numeric(0)
+      u1 <- numeric(0); v1 <- numeric(0)
+      dc <- numeric(0)
+      for (k in which(keep)) {
+        ring <- eval_ring(z_flux[k])
+        fi   <- ring$front_idx
+        pos  <- unique(round(seq(1, length(fi),
+                                length.out = min(5L, length(fi)))))
+        idx  <- fi[pos]
+        d    <- 0.12 * flux_span * q[k] / fmax
+        off  <- project_pts(d * cos(beta), 0, d * sin(beta))
+        u0 <- c(u0, ring$u[idx])
+        v0 <- c(v0, ring$v[idx])
+        u1 <- c(u1, ring$u[idx] + off$u)
+        v1 <- c(v1, ring$v[idx] + off$v)
+        dc <- c(dc, ring$depth_cam[idx])
+      }
+      if (length(dc)) {
+        ord <- order(dc, decreasing = TRUE)
+        flux_arrows <- list(
+          u0 = u0[ord], v0 = v0[ord], u1 = u1[ord], v1 = v1[ord]
+        )
+      } else {
+        flux_arrows <- empty_arrows
+      }
+    }
+  }
+
   z_pad  <- z_span * 0.08
   z_axis <- project_pts(c(0, 0), c(0, 0), c(-z_range[1] + z_pad * 0.7, -z_range[2] - z_pad))
 
@@ -202,6 +266,7 @@ si_mesh <- function(
       top_ring    = dense[[1L]],
       rings       = lapply(ring_depths, eval_ring),
       hz_rings    = hz_rings,
+      flux_arrows = flux_arrows,
       sil_left    = do.call(rbind, lapply(dense, `[[`, "left")),
       sil_right   = do.call(rbind, lapply(dense, `[[`, "right")),
       z_axis      = z_axis,
@@ -228,10 +293,16 @@ si_bounds <- function(meshes, pad_x = 0.16, pad_y = 0.10) {
   if (inherits(meshes, "indicatrix_mesh")) meshes <- list(meshes)
   meshes <- Filter(Negate(is.null), meshes)
   all_u <- unlist(lapply(meshes, function(m) {
-    c(m$sil_left[, 1], m$sil_right[, 1], m$scale_bar$u)
+    c(
+      m$sil_left[, 1], m$sil_right[, 1], m$scale_bar$u,
+      m$flux_arrows$u0, m$flux_arrows$u1
+    )
   }))
   all_v <- unlist(lapply(meshes, function(m) {
-    c(m$sil_left[, 2], m$sil_right[, 2], m$scale_bar$v, m$z_axis$v)
+    c(
+      m$sil_left[, 2], m$sil_right[, 2], m$scale_bar$v, m$z_axis$v,
+      m$flux_arrows$v0, m$flux_arrows$v1
+    )
   }))
   rx <- range(all_u, na.rm = TRUE)
   ry <- range(all_v, na.rm = TRUE)

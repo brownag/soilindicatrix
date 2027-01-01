@@ -17,7 +17,8 @@ si_animate(
   r_scale = NULL,
   width = 800,
   height = 900,
-  res = 144
+  res = 144,
+  show_slope = TRUE
 )
 }
 \arguments{
@@ -48,6 +49,9 @@ frame?}
 \item{width, height}{Output pixel dimensions.}
 
 \item{res}{Resolution in DPI.}
+
+\item{show_slope}{Logical; draw the slope-angle construction on the active
+frame?}
 }
 \value{
 Invisibly returns \code{file} (or the vector of PNG paths if neither

@@ -20,6 +20,9 @@ indicatrixGrob(
   show_rings = TRUE,
   show_spokes = TRUE,
   show_axes = TRUE,
+  show_slope = show_axes,
+  show_flux = FALSE,
+  flux_col = "#7A1F5C",
   bounds = NULL,
   wrap_vp = TRUE,
   name = NULL
@@ -61,6 +64,16 @@ below the plot when \code{wrap_vp = TRUE} and \code{fill_mode == "delta"}?}
 
 \item{show_axes}{Logical; draw vertical Z-axis, depth labels, and tilted scale
 bar?}
+
+\item{show_slope}{Logical; draw the slope-angle construction (dashed
+horizontal and angle arc, Jenny 1941, Fig. 7)? Defaults to \code{show_axes}.}
+
+\item{show_flux}{Logical; draw surface lateral flux arrows? Arrow length is
+relative to \code{flux_max}; rates below 15\% of \code{flux_max} get no arrow. The
+flux is diagnostic. Requires a field evolved with \code{\link[=si_lateral]{si_lateral()}} and
+\code{\link[=si_evolve]{si_evolve()}}.}
+
+\item{flux_col}{Color for surface lateral flux arrows.}
 
 \item{bounds}{Optional precomputed bounds from \code{\link[=si_bounds]{si_bounds()}}.}
 

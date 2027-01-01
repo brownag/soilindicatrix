@@ -94,7 +94,7 @@ get_geom_indicatrix <- function() {
     extra_params = c(
       "na.rm", "fill_mode", "r_scale", "ring_depths",
       "yaw_deg", "pitch_deg", "projection", "show_axes",
-      "show_spokes", "ghost_earlier"
+      "show_slope", "show_spokes", "ghost_earlier"
     ),
     draw_key = ggplot2::draw_key_polygon,
 
@@ -146,8 +146,8 @@ get_geom_indicatrix <- function() {
       z_range = c(0, 100), global_bounds = NULL, global_delta_lim = NULL,
       global_scale_max = NULL, n_ticks = 3L,
       yaw_deg = 0, pitch_deg = 18, projection = "oblique",
-      show_axes = TRUE, show_spokes = TRUE, ghost_earlier = TRUE,
-      si_plot_ref = NULL
+      show_axes = TRUE, show_slope = TRUE, show_spokes = TRUE,
+      ghost_earlier = TRUE, si_plot_ref = NULL
     ) {
       groups <- split(data, data$group)
       n_g    <- length(groups)
@@ -214,6 +214,7 @@ get_geom_indicatrix <- function() {
           show_rings   = is_last || !ghost_earlier,
           show_spokes  = show_spokes && is_last,
           show_axes    = show_axes && is_last,
+          show_slope   = show_slope && show_axes && is_last,
           wrap_vp      = FALSE
         )
       }
@@ -249,6 +250,7 @@ get_geom_indicatrix <- function() {
 #' @param pitch_deg Camera pitch in degrees.
 #' @param projection `"oblique"` or `"orthographic"`.
 #' @param show_axes Logical; draw Z-axis and sloped scale bar?
+#' @param show_slope Logical; draw the slope-angle construction?
 #' @param show_spokes Logical; draw radial spokes on top surface cap?
 #' @param ghost_earlier Logical; when multiple groups share a panel, draw earlier
 #'   groups as ghosted dashed wireframes beneath the final group?
@@ -271,7 +273,8 @@ geom_indicatrix <- function(
   ghost_earlier = TRUE,
   show.legend = NA,
   inherit.aes = TRUE,
-  ...
+  ...,
+  show_slope = TRUE
 ) {
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     stop("Package 'ggplot2' is required for `geom_indicatrix()`.", call. = FALSE)
@@ -296,6 +299,7 @@ geom_indicatrix <- function(
       pitch_deg     = pitch_deg,
       projection    = projection,
       show_axes     = show_axes,
+      show_slope    = show_slope,
       show_spokes   = show_spokes,
       ghost_earlier = ghost_earlier,
       ...

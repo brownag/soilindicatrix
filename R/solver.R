@@ -10,7 +10,13 @@
 #' @param times Strictly non-decreasing numeric vector of output times.
 #' @param bottom_bc Lower boundary condition: `"free"` (free drainage outflow)
 #'   or `"impermeable"` (zero-flux bedrock/claypan base).
-#' @return An `"indicatrix_field"` object.
+#' @return An `"indicatrix_field"` object. When the model has a lateral
+#'   process, `lateral_flux` is an `N x length(times)` matrix holding the
+#'   diagnostic lateral flux rate
+#'   `dir_sign * pmax(0, -dv_dz) * sin(beta) * C` at each output time, in
+#'   property units per time. Its sign follows the azimuthal direction:
+#'   negative (downslope) by default and positive for
+#'   `azimuth_offset_deg = 0`. It is diagnostic only and does not change `C`.
 #' @export
 si_evolve <- function(init, model, times,
                       bottom_bc = c("free", "impermeable")) {
@@ -75,6 +81,7 @@ si_evolve <- function(init, model, times,
   C_mat[, 1] <- C
 
   p_lat <- if (length(lat_list)) lat_list[[length(lat_list)]]$params else NULL
+  dir_sign <- if (!is.null(p_lat)) cos(p_lat$azimuth_offset_deg * pi / 180) else NULL
 
   if (n_t > 1L) {
     for (k in 2:n_t) {
@@ -117,12 +124,17 @@ si_evolve <- function(init, model, times,
 
       C_mat[, k] <- C
       if (!is.null(p_lat)) {
-        dir_sign <- cos(p_lat$azimuth_offset_deg * pi / 180)
         norm_lat <- asym_acc / (max(C) + 1e-6)
         asym_mat[, k] <- dir_sign * 0.85 * tanh(p_lat$asym_gain * norm_lat)
         shft_mat[, k] <- dir_sign * p_lat$drift_gain * norm_lat * max(C)
       }
     }
+  }
+
+  flux_mat <- if (!is.null(p_lat)) {
+    dir_sign * pmax(0, -dv_dz) * sin(beta) * C_mat
+  } else {
+    NULL
   }
 
   new_indicatrix_field(
@@ -134,6 +146,7 @@ si_evolve <- function(init, model, times,
     slope_deg = init$slope_deg,
     hz_bounds = init$hz_bounds,
     var       = init$var,
-    source    = "simulated"
+    source    = "simulated",
+    lateral_flux = flux_mat
   )
 }

@@ -22,6 +22,7 @@ knitr::opts_chunk$set(
 ## Features
 
 - **Pure `grid` 3D graphics**: Aspect-preserving viewports (`respect = TRUE`), oblique (cavalier) and orthographic projections, automatic front/back hidden-line splitting, surface quad meshes with Painter's depth sorting, delta-flux diverging shading, and tilted scale bars.
+- **Slope and lateral-flux annotations**: Draw the slope-angle arc in the true slope plane with its true angle label, and optional surface arrows that show the direction and relative rate of stored lateral flux at each depth.
 - **Composable pedogenic transport grammar**: Combine `si_advection()`, `si_diffusion()`, `si_source_sink()`, and slope-coupled `si_lateral()` with `+` and integrate forward via a mass-conserving finite-volume solver (`si_evolve()`).
 - **Bidirectional `aqp` integration**: Convert single pedons, chronosequences, or hillslope catenas from `aqp::SoilProfileCollection` (or plain horizon data frames) via `as_indicatrix_field()`, and export simulated trajectories back to `SoilProfileCollection` with `si_as_spc()`.
 - **Temporal symbology & `ggplot2` layer**: Render multi-pane chronosequences (`si_chronosequence()` or `ggplot2::autoplot(..., mode = "facet")`), nested ghosted shells (`si_overlay()`), custom `geom_indicatrix()` plots, and GIF/MP4 animations (`si_animate()`).
@@ -72,15 +73,16 @@ field
 
 ### Nested Ghosted Temporal Shells
 
-`si_overlay()` draws earlier time slices as translucent dashed wireframes inside the final shell, shaded by 3D delta-flux relative to `t = 0` (warm brown for eluvial depletion, cool teal for illuvial accumulation):
+`si_overlay()` draws earlier time slices as translucent dashed wireframes inside the final shell, shaded by 3D delta-flux relative to `t = 0` (warm brown for eluvial depletion, cool teal for illuvial accumulation). With `show_flux = TRUE`, arrows on the surface show the direction and relative rate of stored lateral flux at each depth:
 
-```{r sim-overlay, fig.width = 6.5, fig.height = 5.5, fig.alt = "Nested ghosted 3D soil indicatrix shells showing clay depletion in the upper profile and illuvial Bt accumulation with downslope asymmetry."}
+```{r sim-overlay, fig.width = 6.5, fig.height = 5.5, fig.alt = "Nested ghosted 3D soil indicatrix shells showing clay depletion in the upper profile and illuvial Bt accumulation with downslope asymmetry, and surface arrows showing downslope lateral flux."}
 si_overlay(
   field,
   times = c(0, 40, 100),
   delta_from = 0,
   yaw_deg = 10,
-  pitch_deg = 18
+  pitch_deg = 18,
+  show_flux = TRUE
 )
 ```
 
@@ -227,7 +229,7 @@ spc_sim
 si_animate(
   field,
   file = "clay_illuviation.gif",
-  delta_from = 0,
+  show_delta = TRUE,
   yaw_range = c(-25, 25)
 )
 ```

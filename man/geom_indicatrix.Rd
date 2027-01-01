@@ -18,7 +18,8 @@ geom_indicatrix(
   ghost_earlier = TRUE,
   show.legend = NA,
   inherit.aes = TRUE,
-  ...
+  ...,
+  show_slope = TRUE
 )
 }
 \arguments{
@@ -51,6 +52,8 @@ groups as ghosted dashed wireframes beneath the final group?}
 \item{inherit.aes}{Logical; inherit default aesthetics from \code{ggplot()}?}
 
 \item{...}{Additional parameters passed to \code{ggplot2::layer()}.}
+
+\item{show_slope}{Logical; draw the slope-angle construction?}
 }
 \description{
 Maps soil property magnitude to \code{x} and soil depth to \code{y}, with optional

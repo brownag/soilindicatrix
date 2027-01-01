@@ -17,6 +17,10 @@ lateral pedogenic transport simulations.
   automatic front/back hidden-line splitting, surface quad meshes with
   Painter’s depth sorting, delta-flux diverging shading, and tilted
   scale bars.
+- **Slope and lateral-flux annotations**: Draw the slope-angle arc in
+  the true slope plane with its true angle label, and optional surface
+  arrows that show the direction and relative rate of stored lateral
+  flux at each depth.
 - **Composable pedogenic transport grammar**: Combine `si_advection()`,
   `si_diffusion()`, `si_source_sink()`, and slope-coupled `si_lateral()`
   with `+` and integrate forward via a mass-conserving finite-volume
@@ -92,7 +96,8 @@ field
 `si_overlay()` draws earlier time slices as translucent dashed
 wireframes inside the final shell, shaded by 3D delta-flux relative to
 `t = 0` (warm brown for eluvial depletion, cool teal for illuvial
-accumulation):
+accumulation). With `show_flux = TRUE`, arrows on the surface show the
+direction and relative rate of stored lateral flux at each depth:
 
 ``` r
 si_overlay(
@@ -100,11 +105,12 @@ si_overlay(
   times = c(0, 40, 100),
   delta_from = 0,
   yaw_deg = 10,
-  pitch_deg = 18
+  pitch_deg = 18,
+  show_flux = TRUE
 )
 ```
 
-<img src="man/figures/README-sim-overlay-1.png" alt="Nested ghosted 3D soil indicatrix shells showing clay depletion in the upper profile and illuvial Bt accumulation with downslope asymmetry." width="100%" />
+<img src="man/figures/README-sim-overlay-1.png" alt="Nested ghosted 3D soil indicatrix shells showing clay depletion in the upper profile and illuvial Bt accumulation with downslope asymmetry, and surface arrows showing downslope lateral flux." width="100%" />
 
 ### Multi-Pane Chronosequence
 
@@ -269,14 +275,14 @@ spc_sim
 #> profile ID: id  |  horizon ID: hzID 
 #> Depth range: 100 - 100 cm
 #> 
-#> ----- Horizons (6 / 1100 rows  |  7 / 7 columns) -----
-#>           id hzID top bottom asym shift clay
-#>  clay_sim_t0    1   0      1    0     0 0.15
-#>  clay_sim_t0    2   1      2    0     0 0.15
-#>  clay_sim_t0    3   2      3    0     0 0.15
-#>  clay_sim_t0    4   3      4    0     0 0.15
-#>  clay_sim_t0    5   4      5    0     0 0.15
-#>  clay_sim_t0    6   5      6    0     0 0.15
+#> ----- Horizons (6 / 1100 rows  |  8 / 8 columns) -----
+#>           id hzID top bottom asym shift clay  lateral_flux
+#>  clay_sim_t0    1   0      1    0     0 0.15 -3.975951e-06
+#>  clay_sim_t0    2   1      2    0     0 0.15 -4.500749e-06
+#>  clay_sim_t0    3   2      3    0     0 0.15 -5.094128e-06
+#>  clay_sim_t0    4   3      4    0     0 0.15 -5.764856e-06
+#>  clay_sim_t0    5   4      5    0     0 0.15 -6.522767e-06
+#>  clay_sim_t0    6   5      6    0     0 0.15 -7.378874e-06
 #> [... more horizons ...]
 #> 
 #> ----- Sites (6 / 11 rows  |  3 / 3 columns) -----
@@ -298,7 +304,7 @@ spc_sim
 si_animate(
   field,
   file = "clay_illuviation.gif",
-  delta_from = 0,
+  show_delta = TRUE,
   yaw_range = c(-25, 25)
 )
 ```
