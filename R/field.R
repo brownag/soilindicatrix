@@ -75,13 +75,29 @@ si_slice <- function(field, t = field$times[1]) {
     t1  <- field$times[idx + 1L]
     w   <- if (t1 == t0) 0 else min(1, max(0, (t - t0) / (t1 - t0)))
 
-    C_t    <- (1 - w) * field$C[, idx] + w * field$C[, idx + 1L]
-    asym_t <- (1 - w) * field$asym[, idx] + w * field$asym[, idx + 1L]
-    shft_t <- (1 - w) * field$shift[, idx] + w * field$shift[, idx + 1L]
-    lat_t  <- if (!is.null(field$lateral_flux)) {
-      (1 - w) * field$lateral_flux[, idx] + w * field$lateral_flux[, idx + 1L]
+    if (w == 0) {
+      C_t    <- field$C[, idx]
+      asym_t <- field$asym[, idx]
+      shft_t <- field$shift[, idx]
+      lat_t  <- if (!is.null(field$lateral_flux)) field$lateral_flux[, idx] else NULL
+    } else if (w == 1) {
+      C_t    <- field$C[, idx + 1L]
+      asym_t <- field$asym[, idx + 1L]
+      shft_t <- field$shift[, idx + 1L]
+      lat_t  <- if (!is.null(field$lateral_flux)) {
+        field$lateral_flux[, idx + 1L]
+      } else {
+        NULL
+      }
     } else {
-      NULL
+      C_t    <- (1 - w) * field$C[, idx] + w * field$C[, idx + 1L]
+      asym_t <- (1 - w) * field$asym[, idx] + w * field$asym[, idx + 1L]
+      shft_t <- (1 - w) * field$shift[, idx] + w * field$shift[, idx + 1L]
+      lat_t  <- if (!is.null(field$lateral_flux)) {
+        (1 - w) * field$lateral_flux[, idx] + w * field$lateral_flux[, idx + 1L]
+      } else {
+        NULL
+      }
     }
   }
 
@@ -91,7 +107,11 @@ si_slice <- function(field, t = field$times[1]) {
     lateral_asym  = function(zq) stats::approx(z_vec, asym_t, xout = zq, rule = 2)$y,
     lateral_shift = function(zq) stats::approx(z_vec, shft_t, xout = zq, rule = 2)$y,
     lateral_flux  = if (!is.null(lat_t)) {
-      function(zq) stats::approx(z_vec, lat_t, xout = zq, rule = 2)$y
+      function(zq) {
+        ok <- is.finite(lat_t)
+        if (sum(ok) < 2L) return(rep(NA_real_, length(zq)))
+        stats::approx(z_vec[ok], lat_t[ok], xout = zq, rule = 2)$y
+      }
     } else {
       NULL
     },

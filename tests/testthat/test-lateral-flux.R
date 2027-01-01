@@ -82,6 +82,33 @@ test_that("si_as_spc_df rejects a lateral_flux property collision", {
   expect_error(si_as_spc_df(fld), "lateral_flux")
 })
 
+test_that("si_slice preserves stored flux at exact times", {
+  fld <- new_indicatrix_field(
+    z = 1:3, times = c(0, 1),
+    C = matrix(1, 3L, 2L), asym = matrix(0, 3L, 2L),
+    shift = matrix(0, 3L, 2L),
+    lateral_flux = cbind(c(-1, -9, -1), c(0, NA, 0))
+  )
+  sl <- si_slice(fld, t = 0)
+  expect_equal(sl$lateral_flux(1:3), c(-1, -9, -1))
+})
+
+test_that("sparse lateral flux slopes return NA and draw no arrows", {
+  fld <- new_indicatrix_field(
+    z = 1:3, times = c(0, 1),
+    C = matrix(1, 3L, 2L), asym = matrix(0, 3L, 2L),
+    shift = matrix(0, 3L, 2L),
+    lateral_flux = cbind(c(1, NA, NA), c(NA, NA, NA)),
+    slope_deg = 25
+  )
+  sl <- si_slice(fld, t = 0)
+  expect_true(all(is.na(sl$lateral_flux(1:3))))
+  mesh <- si_mesh(sl, z_range = c(0, 3))
+  expect_equal(mesh$flux_arrows, list(
+    u0 = numeric(0), v0 = numeric(0), u1 = numeric(0), v1 = numeric(0)
+  ))
+})
+
 test_that("si_slice interpolates lateral flux linearly", {
   fld <- flux_setup()$fld
   sl <- si_slice(fld, t = 5)

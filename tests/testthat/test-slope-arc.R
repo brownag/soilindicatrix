@@ -103,7 +103,8 @@ test_that("overlay ghosts have no slope arc while the active shell does", {
   ov <- si_overlay_grob(fld, times = c(0, 20), delta_from = NULL)
   expect_length(ov$children, 2L)
   has_arc <- vapply(ov$children, has_named_grob, logical(1), "slope_arc")
-  expect_equal(sum(has_arc), 1L)
+  expect_false(has_arc[[1L]])
+  expect_true(has_arc[[2L]])
 })
 
 test_that("geom_indicatrix exposes show_slope and omits the arc when false", {

@@ -293,10 +293,16 @@ si_bounds <- function(meshes, pad_x = 0.16, pad_y = 0.10) {
   if (inherits(meshes, "indicatrix_mesh")) meshes <- list(meshes)
   meshes <- Filter(Negate(is.null), meshes)
   all_u <- unlist(lapply(meshes, function(m) {
-    c(m$sil_left[, 1], m$sil_right[, 1], m$scale_bar$u)
+    c(
+      m$sil_left[, 1], m$sil_right[, 1], m$scale_bar$u,
+      m$flux_arrows$u0, m$flux_arrows$u1
+    )
   }))
   all_v <- unlist(lapply(meshes, function(m) {
-    c(m$sil_left[, 2], m$sil_right[, 2], m$scale_bar$v, m$z_axis$v)
+    c(
+      m$sil_left[, 2], m$sil_right[, 2], m$scale_bar$v, m$z_axis$v,
+      m$flux_arrows$v0, m$flux_arrows$v1
+    )
   }))
   rx <- range(all_u, na.rm = TRUE)
   ry <- range(all_v, na.rm = TRUE)

@@ -15,10 +15,11 @@ flux_field <- function(slope_deg = 25, azimuth_offset_deg = 180,
 
 flux_mesh <- function(fld = flux_field(), t = 20, yaw_deg = 0,
                       projection = "oblique", flux_max = NULL,
-                      z_range = c(0, 100)) {
+                      z_range = c(0, 100), r_scale = NULL) {
   si_mesh(
     si_slice(fld, t),
     z_range = z_range,
+    r_scale = r_scale,
     yaw_deg = yaw_deg,
     projection = projection,
     flux_max = flux_max
@@ -95,6 +96,17 @@ test_that("shallow depth ranges keep arrow length and endpoints in bounds", {
   fa <- mesh$flux_arrows
   expect_gt(length(fa$u0), 0L)
   expect_lte(max(arrow_lengths(mesh)), 0.12 * 0.5 + 1e-8)
+  b <- si_bounds(mesh)
+  expect_true(all(fa$u0 >= b$xlim[1L] & fa$u0 <= b$xlim[2L]))
+  expect_true(all(fa$u1 >= b$xlim[1L] & fa$u1 <= b$xlim[2L]))
+  expect_true(all(fa$v0 >= b$ylim[1L] & fa$v0 <= b$ylim[2L]))
+  expect_true(all(fa$v1 >= b$ylim[1L] & fa$v1 <= b$ylim[2L]))
+})
+
+test_that("si_bounds contains arrow endpoints for small r_scale", {
+  mesh <- flux_mesh(r_scale = 0.05)
+  fa <- mesh$flux_arrows
+  expect_gt(length(fa$u0), 0L)
   b <- si_bounds(mesh)
   expect_true(all(fa$u0 >= b$xlim[1L] & fa$u0 <= b$xlim[2L]))
   expect_true(all(fa$u1 >= b$xlim[1L] & fa$u1 <= b$xlim[2L]))
