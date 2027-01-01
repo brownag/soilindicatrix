@@ -64,6 +64,21 @@ df_to_ref_slice <- function(df) {
 
 .geom_env <- new.env(parent = emptyenv())
 
+get_indicatrix_layer_class <- function() {
+  if (!is.null(.geom_env$IndicatrixLayer)) return(.geom_env$IndicatrixLayer)
+  layer_parent <- utils::getFromNamespace("Layer", "ggplot2")
+  .geom_env$IndicatrixLayer <- ggplot2::ggproto(
+    "IndicatrixLayer",
+    layer_parent,
+    setup_layer = function(self, data, plot) {
+      data <- ggplot2::ggproto_parent(layer_parent, self)$setup_layer(data, plot)
+      self$geom_params$si_plot_ref <- plot
+      data
+    }
+  )
+  .geom_env$IndicatrixLayer
+}
+
 get_geom_indicatrix <- function() {
   if (!is.null(.geom_env$GeomIndicatrix)) return(.geom_env$GeomIndicatrix)
 
@@ -81,6 +96,7 @@ get_geom_indicatrix <- function() {
       "yaw_deg", "pitch_deg", "projection", "show_axes",
       "show_spokes", "ghost_earlier"
     ),
+    draw_key = ggplot2::draw_key_polygon,
 
     setup_params = function(data, params) {
       z_range <- range(data$y, na.rm = TRUE)
@@ -130,7 +146,8 @@ get_geom_indicatrix <- function() {
       z_range = c(0, 100), global_bounds = NULL, global_delta_lim = NULL,
       global_scale_max = NULL, n_ticks = 3L,
       yaw_deg = 0, pitch_deg = 18, projection = "oblique",
-      show_axes = TRUE, show_spokes = TRUE, ghost_earlier = TRUE
+      show_axes = TRUE, show_spokes = TRUE, ghost_earlier = TRUE,
+      si_plot_ref = NULL
     ) {
       groups <- split(data, data$group)
       n_g    <- length(groups)
@@ -169,18 +186,35 @@ get_geom_indicatrix <- function() {
           df$colour[1]
         }
 
+        col_fn_k <- NULL
+        if (mode_k == "delta" && !is.null(si_plot_ref)) {
+          fill_scale <- si_plot_ref$scales$get_scales("fill")
+          if (!is.null(fill_scale)) {
+            col_fn_k <- function(x) {
+              out <- rep("transparent", length(x))
+              fin <- is.finite(x)
+              if (any(fin)) {
+                cols <- fill_scale$map(x[fin])
+                out[fin] <- grDevices::adjustcolor(cols, alpha.f = 0.85)
+              }
+              out
+            }
+          }
+        }
+
         layers[[paste0("grp_", k)]] <- indicatrixGrob(
-          mesh        = mesh,
-          fill_mode   = mode_k,
-          flat_fill   = grDevices::adjustcolor(df$fill[1], alpha.f = df$alpha[1]),
-          delta_lim   = global_delta_lim,
-          col         = col_k,
-          lwd         = df$linewidth[1] * 2,
-          lty_sil     = if (!is_last && ghost_earlier) "dashed" else df$linetype[1],
-          show_rings  = is_last || !ghost_earlier,
-          show_spokes = show_spokes && is_last,
-          show_axes   = show_axes && is_last,
-          wrap_vp     = FALSE
+          mesh         = mesh,
+          fill_mode    = mode_k,
+          flat_fill    = grDevices::adjustcolor(df$fill[1], alpha.f = df$alpha[1]),
+          delta_lim    = global_delta_lim,
+          delta_col_fn = col_fn_k,
+          col          = col_k,
+          lwd          = df$linewidth[1] * 2,
+          lty_sil      = if (!is_last && ghost_earlier) "dashed" else df$linetype[1],
+          show_rings   = is_last || !ghost_earlier,
+          show_spokes  = show_spokes && is_last,
+          show_axes    = show_axes && is_last,
+          wrap_vp      = FALSE
         )
       }
 
@@ -218,7 +252,8 @@ get_geom_indicatrix <- function() {
 #' @param show_spokes Logical; draw radial spokes on top surface cap?
 #' @param ghost_earlier Logical; when multiple groups share a panel, draw earlier
 #'   groups as ghosted dashed wireframes beneath the final group?
-#' @param show.legend Logical; include this layer in legends?
+#' @param show.legend Logical; include this layer in legends? Defaults to `NA`
+#'   (automatic legend when `fill` is mapped).
 #' @param inherit.aes Logical; inherit default aesthetics from `ggplot()`?
 #' @param ... Additional parameters passed to `ggplot2::layer()`.
 #' @export
@@ -234,7 +269,7 @@ geom_indicatrix <- function(
   show_axes = TRUE,
   show_spokes = TRUE,
   ghost_earlier = TRUE,
-  show.legend = FALSE,
+  show.legend = NA,
   inherit.aes = TRUE,
   ...
 ) {
@@ -252,6 +287,7 @@ geom_indicatrix <- function(
     position    = "identity",
     show.legend = show.legend,
     inherit.aes = inherit.aes,
+    layer_class = get_indicatrix_layer_class(),
     params      = list(
       fill_mode     = fill_mode,
       r_scale       = r_scale,
@@ -267,6 +303,46 @@ geom_indicatrix <- function(
   )
 }
 
+#' Diverging continuous fill scale for soil indicatrix delta-flux maps
+#'
+#' Maps negative, zero, and positive property changes (`delta`) to a symmetric
+#' diverging palette centered at `0`.
+#'
+#' @param name Legend title. Defaults to `"\u0394"`.
+#' @param palette Character vector of three colors `(low, mid, high)`. Defaults
+#'   to `si_diverging_palette()`.
+#' @param limits Optional length-2 numeric vector of scale limits, or a
+#'   function. When `NULL` (default), limits are made symmetric around `0`.
+#' @param ... Additional arguments passed to [ggplot2::scale_fill_gradient2()].
+#' @return A `ggplot2` continuous fill scale (`ScaleContinuous`).
+#' @export
+scale_fill_indicatrix <- function(
+  name = "\u0394",
+  palette = si_diverging_palette(),
+  limits = NULL,
+  ...
+) {
+  if (!requireNamespace("ggplot2", quietly = TRUE)) {
+    stop("Package 'ggplot2' is required for `scale_fill_indicatrix()`.", call. = FALSE)
+  }
+  if (is.null(limits)) {
+    limits <- function(x) {
+      m <- max(abs(x), na.rm = TRUE)
+      if (!is.finite(m) || m < 1e-12) m <- 1
+      c(-m, m)
+    }
+  }
+  ggplot2::scale_fill_gradient2(
+    low      = palette[1],
+    mid      = palette[2],
+    high     = palette[3],
+    midpoint = 0,
+    name     = name,
+    limits   = limits,
+    ...
+  )
+}
+
 #' Clean ggplot2 theme for 3D soil indicatrix panels
 #'
 #' @param base_size Base font size in points.
@@ -278,10 +354,15 @@ theme_indicatrix <- function(base_size = 11) {
   }
   ggplot2::theme_void(base_size = base_size) +
     ggplot2::theme(
-      strip.text    = ggplot2::element_text(face = "bold", margin = ggplot2::margin(b = 6)),
-      plot.title    = ggplot2::element_text(face = "bold", hjust = 0.5),
-      panel.spacing = grid::unit(0.8, "lines"),
-      plot.margin   = ggplot2::margin(8, 8, 8, 8)
+      strip.text        = ggplot2::element_text(face = "bold", margin = ggplot2::margin(b = 6)),
+      plot.title        = ggplot2::element_text(face = "bold", hjust = 0.5),
+      panel.spacing     = grid::unit(0.8, "lines"),
+      plot.margin       = ggplot2::margin(8, 8, 8, 8),
+      legend.position   = "bottom",
+      legend.key.height = grid::unit(0.45, "cm"),
+      legend.key.width  = grid::unit(1.4, "cm"),
+      legend.title      = ggplot2::element_text(size = ggplot2::rel(0.85), vjust = 0.8),
+      legend.text       = ggplot2::element_text(size = ggplot2::rel(0.75))
     )
 }
 
@@ -300,16 +381,26 @@ autoplot.indicatrix_field <- function(
     levels = paste0("t = ", unique(df$time))
   )
 
-  p <- ggplot2::ggplot(
-    df,
+  mapping <- if (!is.null(delta_from)) {
+    ggplot2::aes(
+      x = value, y = z, asym = asym, shift = shift,
+      slope = slope, delta = delta, fill = delta, group = time
+    )
+  } else {
     ggplot2::aes(
       x = value, y = z, asym = asym, shift = shift,
       slope = slope, delta = delta, group = time
     )
-  ) +
+  }
+
+  p <- ggplot2::ggplot(df, mapping) +
     geom_indicatrix(...) +
     theme_indicatrix() +
     ggplot2::labs(title = object$var)
+
+  if (!is.null(delta_from)) {
+    p <- p + scale_fill_indicatrix(name = paste0("\u0394 ", object$var))
+  }
 
   if (mode == "facet" && length(unique(df$time)) > 1L) {
     p <- p + ggplot2::facet_wrap(~ time_label)

@@ -14,6 +14,8 @@ si_overlay_grob(
   yaw_deg = 0,
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
+  show_legend = TRUE,
+  legend_title = NULL,
   name = NULL
 )
 }
@@ -36,6 +38,11 @@ si_overlay_grob(
 \item{pitch_deg}{Camera pitch in degrees.}
 
 \item{projection}{\code{"oblique"} or \code{"orthographic"}.}
+
+\item{show_legend}{Logical; draw a compact horizontal delta-flux colorbar
+below the plot when \code{delta_from} is non-\code{NULL}?}
+
+\item{legend_title}{Optional title for the delta-flux colorbar.}
 
 \item{name}{Optional grob name.}
 }

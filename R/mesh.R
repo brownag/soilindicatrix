@@ -4,8 +4,20 @@ ring_arc <- function(n, start, end) {
 }
 
 # Diverging palette for delta-flux: terracotta (depletion) -> cream -> teal (gain)
+si_diverging_palette <- function() {
+  c("#B85D3B", "#F5F2EB", "#2A7B88")
+}
+
+# Symmetric numeric breaks in [-lim, lim] always including -lim, 0, and lim
+si_delta_breaks <- function(lim, n = 5L) {
+  if (!is.finite(lim) || lim < 1e-12) lim <- 1
+  n <- max(3L, as.integer(n))
+  if (n %% 2L == 0L) n <- n + 1L
+  seq(-lim, lim, length.out = n)
+}
+
 map_diverging_col <- function(x, lim = NULL, alpha = 0.88,
-                              palette = c("#B85D3B", "#F5F2EB", "#2A7B88")) {
+                              palette = si_diverging_palette()) {
   if (is.null(lim)) lim <- max(abs(x), na.rm = TRUE)
   if (!is.finite(lim) || lim < 1e-12) lim <- 1
   u <- pmin(1, pmax(0, 0.5 + 0.5 * (x / lim)))
@@ -198,6 +210,7 @@ si_mesh <- function(
       z_range     = z_range,
       r_scale     = r_scale,
       beta        = beta,
+      var         = slice$var,
       project_pts = project_pts
     ),
     class = "indicatrix_mesh"

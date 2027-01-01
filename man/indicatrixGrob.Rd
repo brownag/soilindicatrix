@@ -10,6 +10,9 @@ indicatrixGrob(
   flat_fill = grDevices::adjustcolor("#4E79A7", alpha.f = 0.18),
   delta_lim = NULL,
   delta_alpha = 0.85,
+  delta_col_fn = NULL,
+  show_legend = TRUE,
+  legend_title = NULL,
   col = "#1A1A1A",
   lwd = 1.1,
   lty_sil = "solid",
@@ -33,6 +36,16 @@ indicatrixGrob(
 \item{delta_lim}{Optional symmetric scalar limit for diverging delta shading.}
 
 \item{delta_alpha}{Opacity for delta-flux surface quads.}
+
+\item{delta_col_fn}{Optional color-mapping function taking \code{mesh$quads$val}
+and returning a vector of hex colors (used e.g. by \code{ggplot2} scale
+overrides). If \code{NULL}, uses the built-in diverging palette.}
+
+\item{show_legend}{Logical; draw a compact horizontal delta-flux colorbar
+below the plot when \code{wrap_vp = TRUE} and \code{fill_mode == "delta"}?}
+
+\item{legend_title}{Optional title for the delta-flux colorbar. Defaults to
+\code{paste0("\\u0394 ", mesh$var)} when \code{mesh$var} is available.}
 
 \item{col}{Line and label color.}
 

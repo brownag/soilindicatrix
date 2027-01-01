@@ -13,6 +13,8 @@ si_chronosequence(
   yaw_deg = 0,
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
+  show_legend = TRUE,
+  legend_title = NULL,
   newpage = TRUE
 )
 }
@@ -32,6 +34,11 @@ si_chronosequence(
 \item{pitch_deg}{Camera pitch in degrees.}
 
 \item{projection}{\code{"oblique"} or \code{"orthographic"}.}
+
+\item{show_legend}{Logical; draw a shared horizontal delta-flux colorbar
+below the panels when \code{delta_from} is non-\code{NULL}?}
+
+\item{legend_title}{Optional title for the delta-flux colorbar.}
 
 \item{newpage}{Logical; start a new graphics page?}
 }
