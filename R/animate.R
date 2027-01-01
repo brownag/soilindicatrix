@@ -12,6 +12,8 @@
 #' @param pitch_deg Camera elevation tilt in degrees.
 #' @param projection Defaults to `"orthographic"` to avoid shear during camera
 #'   rotation.
+#' @param show_slope Logical; draw the slope-angle construction on the active
+#'   frame?
 #' @param show_delta Logical; shade surface quads by change relative to
 #'   `field$times[1]`?
 #' @param ghost_initial Logical; draw the initial-state wireframe behind each
@@ -30,6 +32,7 @@ si_animate <- function(
   yaw_range = c(-25, 25),
   pitch_deg = 18,
   projection = c("orthographic", "oblique"),
+  show_slope = TRUE,
   show_delta = TRUE,
   ghost_initial = TRUE,
   r_scale = NULL,
@@ -123,11 +126,12 @@ si_animate <- function(
 
     grid::grid.draw(indicatrixGrob(
       meshes[[i]],
-      fill_mode = if (show_delta) "delta" else "flat",
-      delta_lim = global_dlim,
-      col       = "#1A1A1A",
-      lwd       = 1.2,
-      wrap_vp   = FALSE
+      fill_mode  = if (show_delta) "delta" else "flat",
+      delta_lim  = global_dlim,
+      col        = "#1A1A1A",
+      lwd        = 1.2,
+      show_slope = show_slope,
+      wrap_vp    = FALSE
     ))
     grid::popViewport(2)
 

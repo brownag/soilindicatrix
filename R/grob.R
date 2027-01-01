@@ -104,6 +104,8 @@ si_colorbar_grob <- function(
 #' @param show_spokes Logical; draw dashed radial spokes on the top surface cap?
 #' @param show_axes Logical; draw vertical Z-axis, depth labels, and tilted scale
 #'   bar?
+#' @param show_slope Logical; draw the slope-angle construction (dashed
+#'   horizontal and angle arc, Jenny 1941, Fig. 7)? Defaults to `show_axes`.
 #' @param bounds Optional precomputed bounds from [si_bounds()].
 #' @param wrap_vp Logical; wrap children in an aspect-preserving viewport? Set
 #'   `FALSE` when stacking multiple layers inside a shared parent viewport.
@@ -127,6 +129,7 @@ indicatrixGrob <- function(
   show_rings = TRUE,
   show_spokes = TRUE,
   show_axes = TRUE,
+  show_slope = show_axes,
   bounds = NULL,
   wrap_vp = TRUE,
   name = NULL
@@ -208,6 +211,52 @@ indicatrixGrob <- function(
       y = grid::unit(sb$v, "native") - grid::unit(3.2, "mm"),
       rot = mesh$beta * 180 / pi,
       gp = grid::gpar(cex = 0.65, col = col)
+    )
+  }
+
+  if (isTRUE(show_slope) && abs(mesh$beta) > 1e-6) {
+    i0 <- which(mesh$scale_vals == 0)[1L]
+    v_u <- mesh$scale_bar$u[i0]
+    v_v <- mesh$scale_bar$v[i0]
+
+    L     <- max(mesh$scale_vals) * mesh$r_scale * cos(mesh$beta)
+    h_off <- mesh$project_pts(c(0, -L), c(0, 0), c(0, 0))
+    h_u   <- v_u + h_off$u
+    h_v   <- v_v + h_off$v
+    kids$slope_horizontal <- grid::linesGrob(
+      h_u, h_v,
+      default.units = "native",
+      name = "slope_horizontal",
+      gp = grid::gpar(col = col, lwd = lwd * 0.8, lty = "dashed")
+    )
+
+    r_arc <- 0.55 * L
+    th    <- seq(0, mesh$beta, length.out = 24L)
+    a_off <- mesh$project_pts(
+      -r_arc * cos(th), rep(0, length(th)), -r_arc * sin(th)
+    )
+    a_u <- v_u + a_off$u
+    a_v <- v_v + a_off$v
+    kids$slope_arc <- grid::linesGrob(
+      a_u, a_v,
+      default.units = "native",
+      name = "slope_arc",
+      arrow = grid::arrow(
+        type = "closed", length = grid::unit(1.6, "mm"), ends = "last"
+      ),
+      gp = grid::gpar(col = col, lwd = lwd * 0.8)
+    )
+
+    beta_deg <- round(mesh$beta * 180 / pi, 1)
+    end_left <- h_u[2L] < v_u
+    kids$slope_label <- grid::textGrob(
+      label = sprintf("%g\u00b0", beta_deg),
+      x = grid::unit(h_u[2L], "native") +
+        grid::unit(if (end_left) -1.2 else 1.2, "mm"),
+      y = grid::unit(h_v[2L], "native"),
+      just = if (end_left) "right" else "left",
+      name = "slope_label",
+      gp = grid::gpar(cex = 0.72, col = col)
     )
   }
 
@@ -332,6 +381,8 @@ si_plot <- function(mesh, ..., newpage = TRUE) {
 #' @param yaw_deg Camera yaw in degrees.
 #' @param pitch_deg Camera pitch in degrees.
 #' @param projection `"oblique"` or `"orthographic"`.
+#' @param show_slope Logical; draw the slope-angle construction on the active
+#'   shell?
 #' @param show_legend Logical; draw a compact horizontal delta-flux colorbar
 #'   below the plot when `delta_from` is non-`NULL`?
 #' @param legend_title Optional title for the delta-flux colorbar.
@@ -348,6 +399,7 @@ si_overlay_grob <- function(
   yaw_deg = 0,
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
+  show_slope = TRUE,
   show_legend = TRUE,
   legend_title = NULL,
   name = NULL
@@ -416,6 +468,7 @@ si_overlay_grob <- function(
     show_rings  = TRUE,
     show_spokes = TRUE,
     show_axes   = TRUE,
+    show_slope  = show_slope,
     wrap_vp     = FALSE
   )
 
@@ -487,6 +540,7 @@ si_overlay <- function(field, ..., newpage = TRUE) {
 #' @param yaw_deg Camera yaw in degrees.
 #' @param pitch_deg Camera pitch in degrees.
 #' @param projection `"oblique"` or `"orthographic"`.
+#' @param show_slope Logical; draw the slope-angle construction on each panel?
 #' @param show_legend Logical; draw a shared horizontal delta-flux colorbar
 #'   below the panels when `delta_from` is non-`NULL`?
 #' @param legend_title Optional title for the delta-flux colorbar.
@@ -502,6 +556,7 @@ si_chronosequence <- function(
   yaw_deg = 0,
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
+  show_slope = TRUE,
   show_legend = TRUE,
   legend_title = NULL,
   newpage = TRUE
@@ -566,6 +621,7 @@ si_chronosequence <- function(
       fill_mode   = if (!is.null(ref_sl)) "delta" else "flat",
       delta_lim   = dlim,
       show_legend = FALSE,
+      show_slope  = show_slope,
       bounds      = bounds
     )
     grid::grid.draw(grobs[[i]])
