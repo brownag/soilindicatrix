@@ -14,6 +14,7 @@ geom_indicatrix(
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
   show_axes = TRUE,
+  show_slope = TRUE,
   show_spokes = TRUE,
   ghost_earlier = TRUE,
   show.legend = NA,
@@ -39,6 +40,8 @@ geom_indicatrix(
 \item{projection}{\code{"oblique"} or \code{"orthographic"}.}
 
 \item{show_axes}{Logical; draw Z-axis and sloped scale bar?}
+
+\item{show_slope}{Logical; draw the slope-angle construction?}
 
 \item{show_spokes}{Logical; draw radial spokes on top surface cap?}
 

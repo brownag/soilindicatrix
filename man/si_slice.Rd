@@ -12,11 +12,12 @@ si_slice(field, t = field$times[1])
 \item{t}{Numeric scalar specifying the target time.}
 }
 \value{
-A list with \code{depth_fn}, \code{lateral_asym}, \code{lateral_shift}, \code{slope_deg},
-\code{time}, and \code{var}.
+A list with \code{depth_fn}, \code{lateral_asym}, \code{lateral_shift},
+\code{lateral_flux} (a closure, or \code{NULL} when the field has no stored flux),
+\code{slope_deg}, \code{time}, and \code{var}.
 }
 \description{
 Linearly interpolates between stored time columns in an \code{"indicatrix_field"}
-and returns closures (\code{depth_fn}, \code{lateral_asym}, \code{lateral_shift}) ready for
-\code{\link[=si_mesh]{si_mesh()}}.
+and returns closures (\code{depth_fn}, \code{lateral_asym}, \code{lateral_shift},
+\code{lateral_flux}) ready for \code{\link[=si_mesh]{si_mesh()}}.
 }

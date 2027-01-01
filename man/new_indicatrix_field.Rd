@@ -13,7 +13,8 @@ new_indicatrix_field(
   slope_deg = 0,
   hz_bounds = NULL,
   var = "value",
-  source = "simulated"
+  source = "simulated",
+  lateral_flux = NULL
 )
 }
 \description{

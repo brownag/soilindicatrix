@@ -12,6 +12,7 @@ si_animate(
   yaw_range = c(-25, 25),
   pitch_deg = 18,
   projection = c("orthographic", "oblique"),
+  show_slope = TRUE,
   show_delta = TRUE,
   ghost_initial = TRUE,
   r_scale = NULL,
@@ -36,6 +37,9 @@ degrees (use \code{c(0, 0)} for a static camera).}
 
 \item{projection}{Defaults to \code{"orthographic"} to avoid shear during camera
 rotation.}
+
+\item{show_slope}{Logical; draw the slope-angle construction on the active
+frame?}
 
 \item{show_delta}{Logical; shade surface quads by change relative to
 \code{field$times[1]}?}

@@ -17,7 +17,8 @@ si_mesh(
   n_z = 64,
   n_phi = 72,
   scale_max = NULL,
-  n_ticks = 3
+  n_ticks = 3,
+  flux_max = NULL
 )
 }
 \arguments{
@@ -56,9 +57,18 @@ shared value across panels in multi-pane plots for consistent scale bars.}
 
 \item{n_ticks}{Target number of positive tick intervals on each side of zero
 along the radial scale bar.}
+
+\item{flux_max}{Optional upper limit for absolute lateral flux used to scale
+surface arrow lengths. Arrow length is relative to \code{flux_max}; depths with
+absolute flux below 15\% of \code{flux_max} get no arrow. If \code{NULL}, the maximum
+absolute flux over the mesh depths is used. A \code{flux_max} of zero gives no
+arrows. The flux is diagnostic.}
 }
 \value{
-A list of class \code{"indicatrix_mesh"}.
+A list of class \code{"indicatrix_mesh"}. When the slice carries a
+\code{lateral_flux} closure, \code{flux_arrows} holds projected arrow start and end
+coordinates (\code{u0}, \code{v0}, \code{u1}, \code{v1}) ordered by decreasing camera depth;
+otherwise it is \code{NULL}.
 }
 \description{
 Evaluates azimuthal cross-sections along depth, applies land-surface slope

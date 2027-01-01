@@ -18,7 +18,13 @@ si_evolve(init, model, times, bottom_bc = c("free", "impermeable"))
 or \code{"impermeable"} (zero-flux bedrock/claypan base).}
 }
 \value{
-An \code{"indicatrix_field"} object.
+An \code{"indicatrix_field"} object. When the model has a lateral
+process, \code{lateral_flux} is an \verb{N x length(times)} matrix holding the
+diagnostic lateral flux rate
+\code{dir_sign * pmax(0, -dv_dz) * sin(beta) * C} at each output time, in
+property units per time. Its sign follows the azimuthal direction:
+negative (downslope) by default and positive for
+\code{azimuth_offset_deg = 0}. It is diagnostic only and does not change \code{C}.
 }
 \description{
 Integrates a composable \code{transport_model} (or single \code{pedogenic_process})
