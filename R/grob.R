@@ -25,7 +25,8 @@ si_colorbar_grob <- function(
   col = "#1A1A1A",
   cex = 0.68,
   width = grid::unit(0.45, "npc"),
-  name = "colorbar"
+  name = "colorbar",
+  col_fn = NULL
 ) {
   if (!is.finite(lim) || lim < 1e-12) lim <- 1
   brks <- si_delta_breaks(lim, n = 5L)
@@ -40,11 +41,15 @@ si_colorbar_grob <- function(
 
   n_cols  <- 128L
   u       <- seq(0, 1, length.out = n_cols)
-  rgb_mat <- grDevices::colorRamp(palette)(u)
-  cols    <- grDevices::rgb(
-    rgb_mat[, 1], rgb_mat[, 2], rgb_mat[, 3],
-    alpha = alpha * 255, maxColorValue = 255
-  )
+  cols    <- if (!is.null(col_fn)) {
+    col_fn(seq(-lim, lim, length.out = n_cols))
+  } else {
+    rgb_mat <- grDevices::colorRamp(palette)(u)
+    grDevices::rgb(
+      rgb_mat[, 1], rgb_mat[, 2], rgb_mat[, 3],
+      alpha = alpha * 255, maxColorValue = 255
+    )
+  }
   mat <- matrix(cols, nrow = 1L, ncol = n_cols)
 
   has_title <- !is.null(title) && nzchar(title)
@@ -374,7 +379,8 @@ indicatrixGrob <- function(
     cl = "indicatrix_plot"
   )
   cbar_grob <- si_colorbar_grob(
-    lim = eff_lim, alpha = delta_alpha, title = ttl, col = col
+    lim = eff_lim, alpha = delta_alpha, title = ttl, col = col,
+    col_fn = delta_col_fn
   )
   cbar_grob$vp <- grid::vpStack(
     grid::viewport(layout.pos.row = 2, layout.pos.col = 1),

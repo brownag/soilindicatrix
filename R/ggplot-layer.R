@@ -64,6 +64,21 @@ df_to_ref_slice <- function(df) {
 
 .geom_env <- new.env(parent = emptyenv())
 
+get_indicatrix_layer_class <- function() {
+  if (!is.null(.geom_env$IndicatrixLayer)) return(.geom_env$IndicatrixLayer)
+  layer_parent <- utils::getFromNamespace("Layer", "ggplot2")
+  .geom_env$IndicatrixLayer <- ggplot2::ggproto(
+    "IndicatrixLayer",
+    layer_parent,
+    setup_layer = function(self, data, plot) {
+      data <- ggplot2::ggproto_parent(layer_parent, self)$setup_layer(data, plot)
+      self$geom_params$si_plot_ref <- plot
+      data
+    }
+  )
+  .geom_env$IndicatrixLayer
+}
+
 get_geom_indicatrix <- function() {
   if (!is.null(.geom_env$GeomIndicatrix)) return(.geom_env$GeomIndicatrix)
 
@@ -132,7 +147,7 @@ get_geom_indicatrix <- function() {
       global_scale_max = NULL, n_ticks = 3L,
       yaw_deg = 0, pitch_deg = 18, projection = "oblique",
       show_axes = TRUE, show_slope = TRUE, show_spokes = TRUE,
-      ghost_earlier = TRUE
+      ghost_earlier = TRUE, si_plot_ref = NULL
     ) {
       groups <- split(data, data$group)
       n_g    <- length(groups)
@@ -172,38 +187,17 @@ get_geom_indicatrix <- function() {
         }
 
         col_fn_k <- NULL
-        if (mode_k == "delta") {
-          ok <- is.finite(df$delta) & !is.na(df$fill)
-          if (any(ok)) {
-            d_vals <- df$delta[ok]
-            f_cols <- df$fill[ok]
-            ord    <- order(d_vals)
-            d_ord  <- d_vals[ord]
-            f_ord  <- f_cols[ord]
-            keep   <- !duplicated(d_ord)
-            u_d    <- d_ord[keep]
-            u_f    <- f_ord[keep]
-            if (length(u_d) >= 2L && length(unique(u_f)) > 1L) {
-              ramp  <- grDevices::colorRamp(u_f)
-              u_pos <- seq(0, 1, length.out = length(u_d))
-              col_fn_k <- function(x) {
-                u   <- stats::approx(u_d, u_pos, xout = x, rule = 2)$y
-                u   <- pmin(1, pmax(0, u))
-                out <- rep("transparent", length(x))
-                fin <- is.finite(u)
-                if (any(fin)) {
-                  rgb_mat <- ramp(u[fin])
-                  cols <- grDevices::rgb(
-                    rgb_mat[, 1], rgb_mat[, 2], rgb_mat[, 3],
-                    maxColorValue = 255
-                  )
-                  out[fin] <- grDevices::adjustcolor(cols, alpha.f = 0.85)
-                }
-                out
+        if (mode_k == "delta" && !is.null(si_plot_ref)) {
+          fill_scale <- si_plot_ref$scales$get_scales("fill")
+          if (!is.null(fill_scale)) {
+            col_fn_k <- function(x) {
+              out <- rep("transparent", length(x))
+              fin <- is.finite(x)
+              if (any(fin)) {
+                cols <- fill_scale$map(x[fin])
+                out[fin] <- grDevices::adjustcolor(cols, alpha.f = 0.85)
               }
-            } else if (!identical(u_f[1], "#4E79A7")) {
-              const_col <- grDevices::adjustcolor(u_f[1], alpha.f = 0.85)
-              col_fn_k <- function(x) rep(const_col, length(x))
+              out
             }
           }
         }
@@ -296,6 +290,7 @@ geom_indicatrix <- function(
     position    = "identity",
     show.legend = show.legend,
     inherit.aes = inherit.aes,
+    layer_class = get_indicatrix_layer_class(),
     params      = list(
       fill_mode     = fill_mode,
       r_scale       = r_scale,
