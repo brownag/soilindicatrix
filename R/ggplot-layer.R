@@ -66,7 +66,7 @@ df_to_ref_slice <- function(df) {
 
 get_indicatrix_layer_class <- function() {
   if (!is.null(.geom_env$IndicatrixLayer)) return(.geom_env$IndicatrixLayer)
-  layer_parent <- getFromNamespace("Layer", "ggplot2")
+  layer_parent <- utils::getFromNamespace("Layer", "ggplot2")
   .geom_env$IndicatrixLayer <- ggplot2::ggproto(
     "IndicatrixLayer",
     layer_parent,
