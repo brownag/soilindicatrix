@@ -1,3 +1,14 @@
+# Shared error for flux arrows requested on a field without stored flux
+stop_no_lateral_flux <- function() {
+  stop(
+    paste(
+      "The field has no lateral flux.",
+      "Use `si_lateral()` with `si_evolve()` to store it."
+    ),
+    call. = FALSE
+  )
+}
+
 # Compact horizontal diverging colorbar grob
 si_colorbar_grob <- function(
   lim,
@@ -106,6 +117,11 @@ si_colorbar_grob <- function(
 #'   bar?
 #' @param show_slope Logical; draw the slope-angle construction (dashed
 #'   horizontal and angle arc, Jenny 1941, Fig. 7)? Defaults to `show_axes`.
+#' @param show_flux Logical; draw surface lateral flux arrows? Arrow length is
+#'   relative to `flux_max`; rates below 15% of `flux_max` get no arrow. The
+#'   flux is diagnostic. Requires a field evolved with [si_lateral()] and
+#'   [si_evolve()].
+#' @param flux_col Color for surface lateral flux arrows.
 #' @param bounds Optional precomputed bounds from [si_bounds()].
 #' @param wrap_vp Logical; wrap children in an aspect-preserving viewport? Set
 #'   `FALSE` when stacking multiple layers inside a shared parent viewport.
@@ -130,11 +146,16 @@ indicatrixGrob <- function(
   show_spokes = TRUE,
   show_axes = TRUE,
   show_slope = show_axes,
+  show_flux = FALSE,
+  flux_col = "#7A1F5C",
   bounds = NULL,
   wrap_vp = TRUE,
   name = NULL
 ) {
   fill_mode <- match.arg(fill_mode)
+  if (isTRUE(show_flux) && is.null(mesh$flux_arrows)) {
+    stop_no_lateral_flux()
+  }
   kids <- grid::gList()
 
   if (fill_mode == "delta" && length(mesh$quads$val) > 0L) {
@@ -291,6 +312,19 @@ indicatrixGrob <- function(
     )
   }
 
+  if (isTRUE(show_flux) && length(mesh$flux_arrows$u0) > 0L) {
+    fa <- mesh$flux_arrows
+    kids$flux_arrows <- grid::segmentsGrob(
+      x0 = fa$u0, y0 = fa$v0, x1 = fa$u1, y1 = fa$v1,
+      default.units = "native",
+      name = "flux_arrows",
+      arrow = grid::arrow(
+        type = "closed", length = grid::unit(1.5, "mm"), ends = "last"
+      ),
+      gp = grid::gpar(col = flux_col, lwd = lwd * 1.2)
+    )
+  }
+
   if (!wrap_vp) {
     return(grid::gTree(children = kids, name = name, cl = "indicatrix_layer"))
   }
@@ -359,8 +393,8 @@ indicatrixGrob <- function(
 #' @param newpage Logical; start a new graphics page?
 #' @export
 si_plot <- function(mesh, ..., newpage = TRUE) {
-  if (newpage) grid::grid.newpage()
   g <- indicatrixGrob(mesh, ...)
+  if (newpage) grid::grid.newpage()
   grid::grid.draw(g)
   invisible(g)
 }
@@ -383,6 +417,10 @@ si_plot <- function(mesh, ..., newpage = TRUE) {
 #' @param projection `"oblique"` or `"orthographic"`.
 #' @param show_slope Logical; draw the slope-angle construction on the active
 #'   shell?
+#' @param show_flux Logical; draw surface lateral flux arrows on the active
+#'   shell? Arrow length is relative to the field's maximum absolute flux;
+#'   rates below 15% of that maximum get no arrow. The flux is diagnostic.
+#'   Requires a field evolved with [si_lateral()] and [si_evolve()].
 #' @param show_legend Logical; draw a compact horizontal delta-flux colorbar
 #'   below the plot when `delta_from` is non-`NULL`?
 #' @param legend_title Optional title for the delta-flux colorbar.
@@ -400,11 +438,16 @@ si_overlay_grob <- function(
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
   show_slope = TRUE,
+  show_flux = FALSE,
   show_legend = TRUE,
   legend_title = NULL,
   name = NULL
 ) {
   projection <- match.arg(projection)
+  if (isTRUE(show_flux) && is.null(field$lateral_flux)) {
+    stop_no_lateral_flux()
+  }
+  flux_max <- if (isTRUE(show_flux)) max(abs(field$lateral_flux)) else NULL
   if (is.null(r_scale)) {
     max_c   <- max(field$C, na.rm = TRUE) * (1 + max(abs(field$asym), na.rm = TRUE))
     r_scale <- (0.35 * max(diff(z_range), 1)) / max(max_c, 1e-6)
@@ -424,7 +467,8 @@ si_overlay_grob <- function(
       r_scale     = r_scale,
       yaw_deg     = yaw_deg,
       pitch_deg   = pitch_deg,
-      projection  = projection
+      projection  = projection,
+      flux_max    = flux_max
     )
   })
 
@@ -469,6 +513,7 @@ si_overlay_grob <- function(
     show_spokes = TRUE,
     show_axes   = TRUE,
     show_slope  = show_slope,
+    show_flux   = show_flux,
     wrap_vp     = FALSE
   )
 
@@ -524,8 +569,8 @@ si_overlay_grob <- function(
 #' @param newpage Logical; start a new graphics page?
 #' @export
 si_overlay <- function(field, ..., newpage = TRUE) {
-  if (newpage) grid::grid.newpage()
   g <- si_overlay_grob(field, ...)
+  if (newpage) grid::grid.newpage()
   grid::grid.draw(g)
   invisible(g)
 }
@@ -541,6 +586,10 @@ si_overlay <- function(field, ..., newpage = TRUE) {
 #' @param pitch_deg Camera pitch in degrees.
 #' @param projection `"oblique"` or `"orthographic"`.
 #' @param show_slope Logical; draw the slope-angle construction on each panel?
+#' @param show_flux Logical; draw surface lateral flux arrows on each panel?
+#'   Arrow length is relative to one shared `flux_max` for the field; rates
+#'   below 15% of that maximum get no arrow. The flux is diagnostic. Requires
+#'   a field evolved with [si_lateral()] and [si_evolve()].
 #' @param show_legend Logical; draw a shared horizontal delta-flux colorbar
 #'   below the panels when `delta_from` is non-`NULL`?
 #' @param legend_title Optional title for the delta-flux colorbar.
@@ -557,11 +606,16 @@ si_chronosequence <- function(
   pitch_deg = 18,
   projection = c("oblique", "orthographic"),
   show_slope = TRUE,
+  show_flux = FALSE,
   show_legend = TRUE,
   legend_title = NULL,
   newpage = TRUE
 ) {
   projection <- match.arg(projection)
+  if (isTRUE(show_flux) && is.null(field$lateral_flux)) {
+    stop_no_lateral_flux()
+  }
+  flux_max <- if (isTRUE(show_flux)) max(abs(field$lateral_flux)) else NULL
   z_range    <- range(field$z)
   r_depths   <- pretty(z_range, n = 5)
   max_c      <- max(field$C, na.rm = TRUE) * (1 + max(abs(field$asym), na.rm = TRUE))
@@ -584,7 +638,8 @@ si_chronosequence <- function(
       pitch_deg   = pitch_deg,
       projection  = projection,
       scale_max   = scale_max,
-      n_ticks     = n_ticks
+      n_ticks     = n_ticks,
+      flux_max    = flux_max
     )
   })
 
@@ -622,6 +677,7 @@ si_chronosequence <- function(
       delta_lim   = dlim,
       show_legend = FALSE,
       show_slope  = show_slope,
+      show_flux   = show_flux,
       bounds      = bounds
     )
     grid::grid.draw(grobs[[i]])
